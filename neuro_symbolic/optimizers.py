@@ -362,12 +362,12 @@ class BlockCyclingOptimizer(Optimizer):
             state = self.state[p]
             if len(state) == 0:
                 state['step'] = 0
-                state['exp_avg'] = torch.zeros_like(p)
-                state['exp_avg_sq'] = torch.zeros_like(p)
+                state['exp_avg'] = torch.zeros_like(p, dtype=torch.float32)
+                state['exp_avg_sq'] = torch.zeros_like(p, dtype=torch.float32)
 
             exp_avg, exp_avg_sq = state['exp_avg'], state['exp_avg_sq']
             state['step'] += 1
-            grad = p.grad
+            grad = p.grad.float()
 
             exp_avg.mul_(beta1).add_(grad, alpha=1 - beta1)
             exp_avg_sq.mul_(beta2).addcmul_(grad, grad, value=1 - beta2)
@@ -377,7 +377,8 @@ class BlockCyclingOptimizer(Optimizer):
             step_size = group['lr'] / bias_correction1
             denom = (exp_avg_sq.sqrt() / (bias_correction2 ** 0.5)).add_(group['eps'])
 
-            p.add_(-step_size * (exp_avg / denom))
+            update = (-step_size * (exp_avg / denom)).to(dtype=p.dtype)
+            p.add_(update)
         else:
             # Stateless landscape correction - no persistent buffers needed,
             # which is exactly what keeps inactive blocks cheap regardless of

@@ -163,6 +163,18 @@ def test_block_cycling_optimizer_evicts_state_on_switch():
     optimizer.set_active_block(1)
     assert layer1[0] not in optimizer.state
 
+def test_block_cycling_optimizer_keeps_active_momentum_state_fp32_for_low_precision_params():
+    param = nn.Parameter(torch.randn(4, 4, dtype=torch.bfloat16))
+    optimizer = BlockCyclingOptimizer([[param]], lr=1e-2)
+    optimizer.set_active_block(0)
+
+    param.grad = torch.randn_like(param)
+    optimizer.step_param(param)
+
+    state = optimizer.state[param]
+    assert state["exp_avg"].dtype == torch.float32
+    assert state["exp_avg_sq"].dtype == torch.float32
+
 def test_register_block_cycling_hooks_clears_grad():
     model = nn.Sequential(
         nn.Linear(10, 10),

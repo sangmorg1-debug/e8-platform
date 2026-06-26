@@ -183,6 +183,20 @@ def lambda_schedule(step: int, steps: int, start: float, end: float) -> float:
     return start + (end - start) * frac
 
 
+def select_cyclic_batch(batches: torch.Tensor, step: int, batch_size: int) -> tuple[torch.Tensor, list[int]]:
+    if batches.dim() == 1:
+        batches = batches.unsqueeze(0)
+    if batches.size(0) == 0:
+        raise ValueError("Cannot select from an empty batch pool.")
+    if batch_size < 1:
+        raise ValueError("batch_size must be >= 1.")
+
+    start_idx = (step * batch_size) % batches.size(0)
+    indices = [(start_idx + offset) % batches.size(0) for offset in range(batch_size)]
+    index_tensor = torch.tensor(indices, dtype=torch.long, device=batches.device)
+    return batches.index_select(0, index_tensor), indices
+
+
 @torch.no_grad()
 def evaluate_text_loss(model: nn.Module, batches: torch.Tensor) -> dict[str, float]:
     model.eval()
@@ -225,15 +239,17 @@ def quality_gate_summary(reference_loss: float, zero_shot_loss: float, trained_l
 def run_tiny_training_steps(
     model: nn.Module,
     setup: QwenBlockCyclingSetup,
-    input_ids: torch.Tensor,
+    batch_pool: torch.Tensor,
     *,
     steps: int,
     rotate_every: int,
+    batch_size: int,
     lambda_start: float,
     lambda_end: float,
 ) -> dict[str, object]:
     hooks = register_block_cycling_hooks(setup.blocks, setup.optimizer)
     losses: list[float] = []
+    batch_indices_seen: list[list[int]] = []
     start = time.perf_counter()
 
     try:
@@ -246,13 +262,16 @@ def run_tiny_training_steps(
             lam = lambda_schedule(step, steps, lambda_start, lambda_end)
             set_bitlinear_lambda(model, lam)
 
+            input_ids, batch_indices = select_cyclic_batch(batch_pool, step, batch_size)
             out = model(input_ids=input_ids, labels=input_ids)
             out.loss.backward()
             losses.append(float(out.loss.detach().cpu()))
+            batch_indices_seen.append(batch_indices)
 
             print(
                 f"  step={step + 1}/{steps} "
                 f"active_block={setup.optimizer.active_block_idx} "
+                f"batch_indices={batch_indices} "
                 f"lambda={lam:.3f} loss={losses[-1]:.4f}"
             )
     finally:
@@ -265,6 +284,7 @@ def run_tiny_training_steps(
         "elapsed_seconds": elapsed,
         "losses": losses,
         "final_loss": losses[-1] if losses else None,
+        "batch_indices_seen": batch_indices_seen,
         "optimizer_state_entries": len(setup.optimizer.state),
     }
 
@@ -376,6 +396,7 @@ def run_train_smoke(args) -> dict[str, object]:
         input_ids,
         steps=args.steps,
         rotate_every=args.rotate_every,
+        batch_size=args.batch_size,
         lambda_start=args.lambda_start,
         lambda_end=args.lambda_end,
     )
@@ -445,9 +466,10 @@ def run_quality_smoke(args) -> dict[str, object]:
     training = run_tiny_training_steps(
         model,
         setup,
-        train_batches[: args.batch_size],
+        train_batches,
         steps=args.steps,
         rotate_every=args.rotate_every,
+        batch_size=args.batch_size,
         lambda_start=args.lambda_start,
         lambda_end=args.lambda_end,
     )

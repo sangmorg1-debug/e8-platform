@@ -157,3 +157,20 @@ def test_json_safe_report_replaces_non_finite_floats():
     safe = json_safe_report({"loss": math.nan, "nested": [math.inf, -math.inf, 1.5]})
 
     assert safe == {"loss": None, "nested": [None, None, 1.5]}
+
+
+def test_select_cyclic_batch_uses_all_training_rows_with_wraparound():
+    from examples.qwen_vram_smoke import select_cyclic_batch
+
+    batches = torch.tensor([[0, 1], [2, 3], [4, 5], [6, 7]])
+
+    first, first_indices = select_cyclic_batch(batches, step=0, batch_size=2)
+    second, second_indices = select_cyclic_batch(batches, step=1, batch_size=2)
+    wrapped, wrapped_indices = select_cyclic_batch(batches, step=1, batch_size=3)
+
+    assert first.tolist() == [[0, 1], [2, 3]]
+    assert first_indices == [0, 1]
+    assert second.tolist() == [[4, 5], [6, 7]]
+    assert second_indices == [2, 3]
+    assert wrapped.tolist() == [[6, 7], [0, 1], [2, 3]]
+    assert wrapped_indices == [3, 0, 1]
