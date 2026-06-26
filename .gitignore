@@ -1,0 +1,38 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Build outputs
+build/
+dist/
+*.egg-info/
+
+# Large model/checkpoint artifacts
+*.pt
+*.pt.gz
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.gguf
+*.onnx
+*.npz
+*.npy
+
+# Runtime logs and generated model outputs
+*.log
+train_log*.txt
+qwen3_packed_2bit_model.pt
+
+# Experiment checkpoint directories can contain multi-GB local outputs.
+**/checkpoints*/
+**/checkpoints_*/
+
+# Keep small JSON proof artifacts, but ignore future bulky experiment dumps by default.
+artifacts/*
+!artifacts/*.json

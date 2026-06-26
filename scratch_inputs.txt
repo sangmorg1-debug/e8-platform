@@ -1,0 +1,526 @@
+=== INPUT 2 ===
+<USER_REQUEST>
+check the repos for r ecent work  + contnue from where this claude conversaiton left off. apparently they stoppe dclaude code idk. ok lets work on it then, get everything working properly
+Now I'm facing the core technical challenge: making open-vocabulary paraphrase caching actually work instead of just documenting its limitations. The fundamental issue is that pure E8 lattice addressing with exact or Hamming-1 matching can't reliably detect paraphrases across 128 independent quantized blocks because the quantization errors compound. I've tried adapter training with a residual MLP before quantization, but that approach failed.
+
+The dense Int8 fallback is already working well at 95.1% recall@10, so the real question is what "get everything working properly" means as a realistic goal. I could focus on making that dense path rock solid and well-integrated since it's what actually handles real-world paraphrase traffic correctly, or I could revisit the lattice addressing with a fundamental algorithmic redesign, or continue improving the gate/judge calibration beyond the 16.8% error plateau I've hit, or finally run real-world validation tests instead of relying on mock encoders.
+
+Since "get everything working properly" is genuinely ambiguous between several different technical directions with very different time and risk profiles, I should ask the user to clarify which direction they want to prioritize — whether that's hardening the narrow but validated use case for production, attempting the riskier algorithmic redesign for open-vocabulary caching, pushing further on judge calibration with a bigger model, or some combination of these.
+
+"Get everything working properly" could mean a few genuinely different things, with very different time/risk profiles — let me make sure I build the right thing.
+
+AskUserQuestion
+OUT
+Your questions have been answered: "What should 'working properly' mean first? These are different scopes of work, not steps in one plan."="first build a full prompt for another ide to work on the open vocabulary algorithmic redesign. i want you to put alot of effot into this prompt to make it clear.  then go with your recomended here in this window". You can now continue with these answers in mind.
+I need to craft a detailed prompt for the other IDE to tackle the open-vocabulary algorithmic redesign—the more ambitious research direction—while making sure it's clear and thorough given the complexity. Meanwhile, in this window I'm moving forward with hardening the narrow use case that's already working, which means integrating real-encoder tests and solidifying it for production.
+
+For the redesign prompt, I need to lay out the full context: what latticememory is, how the E8 lattice addressing works with 1024-dimensional embeddings split into 128 blocks, and the quantization mechanism using the Conway-Sloane codebook. The critical part is explaining why it fails at open-vocabulary tasks—the fundamental issue is that all 128 independent quantization decisions need to nearly-align for embeddings to land on the same address, and natural semantic variations in paraphrases flip enough blocks to destroy the hit rate. I should document what's already been attempted and failed, like the residual MLP adapter approaches, so the other agent doesn't retrace those steps.
+
+For the actual redesign directions, I'm proposing two main hypotheses: reducing the number of independent quantization blocks to lower the compounding mismatch probability, or replacing the fixed E8 codebook with learned cluster centroids trained on real embedding distributions so the address granularity matches actual semantic density. I should present these as concrete starting points but also open the door to other approaches like learned hashing, hierarchical coarse-to-fine matching, or hybrid schemes that use E8 as a coarse filter combined with something else for refinement.
+
+On evaluation, I need to use real embeddings validated against the existing PAWS test set and infrastructure, aiming to beat the 0.45% baseline meaningfully while preserving the dense-fallback tradeoff. The held-out structure should stay intact to avoid train contamination, and MS MARCO can be checked if there's time but PAWS is the priority. Computationally this should be lightweight since I'm redesigning the addressing scheme itself rather than retraining an LLM—k-means and alternative quantization are cheap—so resource constraints shouldn't be a blocker.
+
+I need to avoid breaking the 551 passing tests, touching the PyPI version without explicit instruction, or conflating this with other projects. The deliverable is a working prototype with honest evaluation results on PAWS (and ideally MS MARCO), documented findings in the existing style, and a clear recommendation on whether this approach is worth pursuing or another dead end. I should point them to the E8 implementation in latticememory/rag/e8_retriever.py where the quantization logic lives, and structure the prompt similarly to how I've framed other complex research tasks.
+
+Now I'm thinking through my own work in this window — I should add real encoder integration tests for the closed-vocabulary intent-caching use case with actual embeddings from dfrokido/bge-large-e8-snap, verify whether the 16-command smart-home domain already has proper test coverage or if it was only measured ad-hoc in a benchmark script, and if it's only in a scratch directory, move it into the actual test suite with real validation.
+
+Let me start by checking what currently exists for the 16-command domain tests.
+
+Two threads: I'll build a thorough handoff prompt for the open-vocabulary redesign (the big swing, for the other IDE), and in this window I'll harden the closed-vocabulary use case that's actually proven to work. Let me start by checking what currently backs that "100% on the 16-command domain" claim — a real test, or just a one-off benchmark script.
+
+Bash Find the code behind the 16-command domain claim
+IN
+grep -rln "16-command\|smart.home\|smart_home\|16 intent\|16-intent" "/e/latticememory/" --include="*.py" 2>/dev/null | grep -v __pycache__
+
+OUT
+/e/latticememory/examples/iot_command_normalizer.py
+/e/latticememory/scratch/paws-validation/train_paws_adapter.py
+I found the example script in examples/iot_command_normalizer.py — it's not part of the actual test suite. Let me examine it to understand the specific domain and data it covers, then determine whether the real tests are missing coverage and what hardening approach would work best.
+
+Read E:\latticememory\examples\iot_command_normalizer.py
+I'm noticing a critical issue with this demo: it's using a mock encoder rather than an actual sentence-transformers model, which is the same problem I've identified throughout. The training data is also much smaller than claimed—only 9 pairs mapping to 3 canonical commands, not the "16-command" smart-home set the documentation suggests.
+
+Most concerning, the test queries are identical to the training phrases, so this isn't held-out evaluation at all—it's just re-testing memorized exact strings. Before flagging this as a major overclaim, I should search more thoroughly to see if there's a more rigorous version of this benchmark elsewhere that actually matches the "16-command held-out" framing.
+
+Bash Search more broadly for a rigorous held-out 16-command test
+IN
+grep -rln "held.out\|held_out" "/e/latticememory/" --include="*.py" 2>/dev/null | grep -v __pycache__
+echo "---"
+grep -rn "16" "/e/latticememory/docs/honest_product_review.md" | head -10
+
+OUT
+/e/latticememory/benchmarks/benchmark_hamming_router.py
+/e/latticememory/benchmarks/benchmark_intent_cache_product_proof.py
+/e/latticememory/benchmarks/benchmark_multidomain_runner.py
+/e/latticememory/benchmarks/demo_qa_bot.py
+/e/latticememory/benchmarks/generate_nvidia_demo_dataset.py
+/e/latticememory/benchmarks/render_hamming_router_results_page.py
+/e/latticememory/benchmarks/render_multi_domain_results.py
+/e/latticememory/examples/cross_model_dns_demo.py
+/e/latticememory/latticememory/cli.py
+/e/latticememory/latticememory/hamming_router.py
+/e/latticememory/scratch/paws-validation/train_paws_adapter.py
+/e/latticememory/scratch/train_template_mimicry_adapter.py
+/e/latticememory/scratch/train_template_mimicry_adapter_strong.py
+/e/latticememory/shape_memory_dev/liora_core/benchmarks/train_small_e8_head.py
+/e/latticememory/tests/test_benchmarks.py
+/e/latticememory/tests/test_calibrate.py
+---
+17:| **Paraphrase Hit Rate (With Training / Fallback)** | **100.0%** (Small 16-doc command vocab with adapter) / **95.1%** (Int8 dense fallback) | N/A (No built-in adapter tuning layer) | N/A (No built-in adapter tuning layer) | N/A (No built-in adapter tuning layer) | N/A (No built-in adapter tuning layer) | N/A (No built-in adapter tuning layer) | N/A (No built-in adapter tuning layer) |
+28:LatticeMemory quantizes float32 embeddings into deterministic 128-byte E8 lattice keys, achieving **32x (key-only) / 10.7x (hybrid with Int8 fallback) storage compression** and sub-3ms lookup latency (p50 = 2.56ms, p95 = 4.55ms) for symmetric caching workloads. The real-model symmetric paraphrase hit rate on PAWS test set is extremely poor (**0.45% exact pool hit rate, 0.40% end-to-end Recall@1**), demonstrating that high-dimensional semantic shifts cause E8 keys to collapse out-of-the-box without adapters or fallback. E8 routing is structurally unsuitable for asymmetric question-answering (scoring **0.0% out-of-the-box hit rate** on MS MARCO; requires a hybrid Int8 dense fallback maintaining 95.1% Recall@10 overlap). A trained residual MLP adapter achieves 100% held-out exact routing accuracy on small fixed-vocabulary domains (16-command smart-home set). The library natively standardizes multi-agent memory synchronization through $O(1)$ key set comparisons without embedding transfer, runs sliding-window real-time deduplication, and implements a compliance proxy secured by tamper-evident SHA-256 hash chains.
+35:2. **Generalization Failure on Asymmetric QA**: Linear or MLP query adapters fail to generalize to unseen asymmetric QA datasets (like MS MARCO 2K/10K). Solving Ridge Regression or training MLPs reduces Train Mean Hamming to **9.39–9.73**, but Val Mean Hamming remains at **99.16–106.26** (essentially random, with 0.0% exact hits). The dual encoder has insufficient capacity to learn the complex, non-linear mapping between questions and answering passages.
+46:**Falsifiable Claim:** *For closed-set or symmetric semantic workloads (e.g., matching paraphrased inputs against a pre-defined smart-home catalog of 16 intents or serving redundant chat-completion caches), LatticeMemory delivers O(1) lookups in under 3ms while reducing embedding storage footprints by 96.8% (32.0x compression) compared to raw float32 embeddings, with an optional Int8 fallback that preserves 95.1% Recall@10 overlap for open-domain QA queries.*
+I should look at the benchmark_intent_cache_product_proof.py file since that sounds like the actual rigorous benchmark behind the "16-command" and "100% held-out" claims, rather than the simpler example I examined earlier.
+
+benchmark_intent_cache_product_proof.py looks like the more likely real source of this claim — checking it before trusting the simpler example script I found first.
+
+Bash Check whether the product-proof benchmark uses a real encoder and genuine held-out split
+IN
+grep -n "FakeEncoder\|SentenceTransformer\|held.out\|16\|def \|class " "/e/latticememory/benchmarks/benchmark_intent_cache_product_proof.py" | head -40
+
+OUT
+11:held-out paraphrases must route to the right intent, while hard near-miss queries
+30:def build_intent_cache_report(
+35:    held_out_recall: float,
+36:    held_out_wrong_route_rate: float,
+37:    held_out_correct: int,
+38:    held_out_wrong: int,
+54:    passed = held_out_recall >= product_recall_target and held_out_wrong_route_rate == 0.0
+74:            "held_out_recall": round(held_out_recall, 4),
+75:            "held_out_fp_rate": round(held_out_wrong_route_rate, 4),
+76:            "held_out_true_positives": int(held_out_correct),
+77:            "held_out_false_positives": int(held_out_wrong),
+78:            "total_held_out_paraphrases": int(total_paraphrases),
+114:def _load_json(path: str | Path) -> Any:
+118:def _intent_lookup(source: dict[str, Any]) -> dict[str, str]:
+126:def _build_centroids(
+148:def _make_predict(intent_ids: list[str], centroid_matrix: Any, emb_by_text: dict[str, Any]):
+152:    def predict(text: str) -> str:
+163:def _run_single_split(
+186:    # Evaluate held-out paraphrases
+289:def _run_multisplit(
+317:        near_pairs = nm_shuffled[n_train_nm:]  # held-out near-misses only
+337:    def _stats(values: list[float]) -> dict[str, float]:
+362:def run_benchmark(
+375:    from sentence_transformers import SentenceTransformer
+409:    encoder = SentenceTransformer(model)
+411:    embeddings = encoder.encode(all_texts, normalize_embeddings=True, batch_size=16)
+470:        held_out_recall=primary["recall"],
+471:        held_out_wrong_route_rate=primary["wrong_route_rate"],
+472:        held_out_correct=primary["correct"],
+473:        held_out_wrong=primary["wrong"],
+498:def run_multidomain_benchmark(
+528:            "held_out_recall": result["metrics"]["held_out_recall"],
+529:            "held_out_fp_rate": result["metrics"]["held_out_fp_rate"],
+538:    all_recalls = [d["held_out_recall"] for d in domain_results]
+539:    all_fp_rates = [d["held_out_fp_rate"] for d in domain_results]
+557:            "mean_held_out_recall": round(agg_recall, 4),
+558:            "max_held_out_fp_rate": round(agg_fp_rate, 4),
+574:def main() -> int:
+I'm looking at the actual benchmark implementation now — it's using a real sentence transformer encoder and has proper train/held-out split logic where near-misses are only drawn from the held-out set. This is much more rigorous than the simple example. I need to dig into what data it's using, where the "16 intents" comes from, and whether it's actually doing centroid-based nearest-neighbor matching for predictions.
+
+The key question is whether this benchmark is testing the same E8-lattice exact-address mechanism that fails on general retrieval tasks, or if it's actually testing a simpler nearest-centroid classification approach that works well for small fixed intent sets — which would be a fundamentally different and easier problem. I should look at the actual data file and test results to see real numbers and find where the "16 intents" configuration is specified.
+
+Read E:\latticememory\benchmarks\benchmark_intent_cache_product_proof.py (lines 115-189)
+So the benchmark is actually using straightforward nearest-centroid classification with cosine similarity—just finding the closest class centroid to an embedding—which is fundamentally different from the E8 lattice quantization approach that's running into problems with PAWS and MS MARCO.
+
+This means the product's core claim about E8 lattice addressing enabling O(1) compressed semantic caching has never actually been validated on any real held-out test set using the actual lattice mechanism itself. The 16-command domain success uses centroids, not lattice addresses, and the real lattice approach fails catastrophically on the larger benchmarks. So I'm facing a critical question: does the E8 exact-address routing actually work for any rigorously tested real-world use case, or has every claimed success either relied on mock encoders, exact-repeat queries, or a completely different mechanism than what's being marketed?
+
+I need to dig into whether the centroid-based intent caching in this benchmark script is actually the shipped production feature, or if it's just an isolated test technique. If centroid matching is what the product actually uses in hamming_router.py, then the product does have a genuinely validated real-data component—just not the lattice exact-address one. That distinction matters enormously for how I report this finding. actual latticememory/ package itself to confirm centroid-matching isn't hiding in the production code under a different name.
+
+Stopping before I "harden" anything — I need to verify what this benchmark is actually testing first. And I found something significant: the "100% held-out accuracy on 16-intent domain" benchmark uses nearest-centroid cosine classification (scores = centroid_matrix @ embedding, argmax) — a completely different, much simpler mechanism than the E8 exact-address lattice quantization that's the actual product's core mechanism (and the one that fails on PAWS/MS MARCO). Let me confirm centroid-matching isn't secretly used in the real shipped code before concluding anything.
+
+Bash Check if centroid-based matching is used anywhere in the actual shipped package
+IN
+grep -rln "centroid" "/e/latticememory/latticememory/" --include="*.py" 2>/dev/null | grep -v __pycache__
+
+OUT
+/e/latticememory/latticememory/cli.py
+/e/latticememory/latticememory/flywheel.py
+/e/latticememory/latticememory/qa_bot.py
+I need to verify whether centroid matching is actually integrated into the core retrieval pipeline of the shipped product, or if it's isolated to a separate feature like a standalone demo. Let me examine the relevant files to understand how it's being used.
+
+Bash Check exact usage context of centroid in the three shipped files
+IN
+grep -n "centroid" "/e/latticememory/latticememory/cli.py" "/e/latticememory/latticememory/flywheel.py" "/e/latticememory/latticememory/qa_bot.py"
+
+OUT
+/e/latticememory/latticememory/cli.py:757:            key = row["centroid_key_hex"]
+/e/latticememory/latticememory/cli.py:759:                "centroid_key_hex": key,
+/e/latticememory/latticememory/cli.py:777:    print(f"  {'count':>6}  {'nodes':>5}  centroid_key_hex")
+/e/latticememory/latticememory/cli.py:780:        print(f"  {row['count']:>6}  {len(row['nodes']):>5}  {row['centroid_key_hex'][:16]}...")
+/e/latticememory/latticememory/flywheel.py:51:    representative: str         # Most central question (closest to centroid)
+/e/latticememory/latticememory/flywheel.py:54:    centroid_key_hex: str       # Majority-vote E8 key across all member keys
+/e/latticememory/latticememory/flywheel.py:141:        when the distance from the new record's key to the cluster centroid is
+/e/latticememory/latticememory/flywheel.py:151:        # cluster_members: list of index-lists; cluster_keys: running centroid
+/e/latticememory/latticememory/flywheel.py:184:                    centroid_key_hex=ckey.hex(),
+/e/latticememory/latticememory/flywheel.py:216:                "centroid_key_hex": "..."
+/e/latticememory/latticememory/flywheel.py:232:                "centroid_key_hex": c.centroid_key_hex,
+/e/latticememory/latticememory/flywheel.py:288:          - Nearest cache neighbor of cluster centroid (if cache provided) → hard negative
+/e/latticememory/latticememory/flywheel.py:307:            # Hard negative: nearest cache entry to this cluster's centroid
+/e/latticememory/latticememory/flywheel.py:309:            if cache is not None and cluster.centroid_key_hex:
+/e/latticememory/latticememory/flywheel.py:310:                centroid = bytes.fromhex(cluster.centroid_key_hex)
+/e/latticememory/latticememory/flywheel.py:314:                        d = _hamming(centroid, entry.lattice_key)
+/e/latticememory/latticememory/flywheel.py:459:            covers it (via centroid Hamming distance).
+/e/latticememory/latticememory/flywheel.py:621:        Returns the N most frequent E8 key patterns (by cluster centroid) with
+/e/latticememory/latticememory/flywheel.py:625:        ``[{centroid_key_hex, count, first_seen, last_seen}, ...]``
+/e/latticememory/latticememory/flywheel.py:643:                "centroid_key_hex": c.centroid_key_hex,
+/e/latticememory/latticememory/flywheel.py:728:    """Per-block majority vote — approximate centroid in E8 space."""
+/e/latticememory/latticememory/qa_bot.py:5:  centroid (default for closed-set)
+/e/latticememory/latticememory/qa_bot.py:6:    Builds one cosine-centroid per intent from all stored examples.
+/e/latticememory/latticememory/qa_bot.py:7:    At query time: dot-product to all centroids, return highest-scoring answer
+/e/latticememory/latticememory/qa_bot.py:66:        "centroid" (default) — cosine similarity to intent centroids, requires
+/e/latticememory/latticememory/qa_bot.py:103:        routing_mode: str = "centroid",
+/e/latticememory/latticememory/qa_bot.py:121:        if routing_mode not in ("centroid", "exact"):
+/e/latticememory/latticememory/qa_bot.py:122:            raise ValueError(f"routing_mode must be 'centroid' or 'exact', got {routing_mode!r}")
+/e/latticememory/latticememory/qa_bot.py:140:        self._centroid_matrix: np.ndarray | None = None            # (n_intents, d) stacked
+/e/latticememory/latticememory/qa_bot.py:141:        self._centroid_intents: list[str] = []                     # parallel to rows of matrix
+/e/latticememory/latticememory/qa_bot.py:163:        question and answer keys. For centroid routing, intent_id is required;
+/e/latticememory/latticememory/qa_bot.py:164:        pairs without it are silently skipped in centroid mode.
+/e/latticememory/latticememory/qa_bot.py:191:            if self.routing_mode == "centroid":
+/e/latticememory/latticememory/qa_bot.py:193:                    continue  # centroid mode requires intent label
+/e/latticememory/latticememory/qa_bot.py:196:                self._centroid_matrix = None  # invalidate cache
+/e/latticememory/latticememory/qa_bot.py:213:        if self.routing_mode == "centroid":
+/e/latticememory/latticememory/qa_bot.py:214:            return self._ask_centroid(question, t0)
+/e/latticememory/latticememory/qa_bot.py:219:        if self.routing_mode == "centroid":
+/e/latticememory/latticememory/qa_bot.py:221:                raise ValueError("intent_id required for centroid routing mode")
+/e/latticememory/latticememory/qa_bot.py:226:            self._centroid_matrix = None
+/e/latticememory/latticememory/qa_bot.py:236:        if self.routing_mode == "centroid":
+/e/latticememory/latticememory/qa_bot.py:242:        if self.routing_mode == "centroid":
+/e/latticememory/latticememory/qa_bot.py:250:    def _ask_centroid(self, question: str, t0: float) -> QAResponse:
+/e/latticememory/latticememory/qa_bot.py:262:        confidence, intent_id = self._centroid_lookup(q_emb)
+/e/latticememory/latticememory/qa_bot.py:278:            self.flywheel.log_miss(question, metadata={"routing_mode": "centroid", "top_score": float(confidence)})
+/e/latticememory/latticememory/qa_bot.py:300:    def _centroid_lookup(self, q_emb: np.ndarray) -> tuple[float, str]:
+/e/latticememory/latticememory/qa_bot.py:301:        """Return (best_score, best_intent_id) via cosine similarity to centroids."""
+/e/latticememory/latticememory/qa_bot.py:302:        matrix = self._get_centroid_matrix()
+/e/latticememory/latticememory/qa_bot.py:305:        return float(scores[best_idx]), self._centroid_intents[best_idx]
+/e/latticememory/latticememory/qa_bot.py:307:    def _get_centroid_matrix(self) -> np.ndarray:
+/e/latticememory/latticememory/qa_bot.py:308:        if self._centroid_matrix is not None:
+/e/latticememory/latticememory/qa_bot.py:309:            return self._centroid_matrix
+/e/latticememory/latticememory/qa_bot.py:310:        centroids = []
+/e/latticememory/latticememory/qa_bot.py:315:            centroids.append(c / max(norm, 1e-8))
+/e/latticememory/latticememory/qa_bot.py:317:        self._centroid_intents = intent_ids
+/e/latticememory/latticememory/qa_bot.py:318:        self._centroid_matrix = np.stack(centroids).astype(np.float32)
+/e/latticememory/latticememory/qa_bot.py:319:        return self._centroid_matrix
+I'm realizing that qa_bot.py is an actual shipped module in the package with documented routing modes, and the "centroid" mode is a legitimate, separate feature for closed-set Q&A and intent routing—it's explicitly centroid-based, not a hidden implementation of something else.
+
+This reframes the whole situation: the 100% accuracy benchmark on the 16-intent domain validates qa_bot.py's real, working centroid-based routing mechanism, but that's a different technical approach than the E8 lattice exact-address mechanism that's the actual headline differentiator (the "32x compression, O(1) hash hit" pitch). The marketing materials are using this proof point to support claims about "LatticeMemory (E8 Lattice)" specifically, when the validated mechanism behind that particular benchmark isn't actually the E8 exact-address path.
+
+The centroid classifier doesn't get the special speed and compression benefits at all — it requires storing real centroid vectors and doing dot products, not exact hash-bucket O(1) lookup. So the core distinguishing claim of the product (E8 lattice exact-address with O(1) hash and 32x compression) has never actually been validated on real, non-mock data in any domain tested so far, whereas the centroid-based closed-set Q&A feature is real and working but doesn't carry those E8-specific properties. This means "hardening the narrow use case that already works" needs to be split into two separate efforts: either validating qa_bot.py's centroid mode as its own distinct feature, or actually testing whether the E8 exact-address lattice mechanism itself works reliably on anything beyond mock data.
+
+I should check the "exact" mode in qa_bot.py to see if that specific mechanism has been validated, then report this finding to the user transparently before adjusting my hardening plan — this is a fundamental shift in what we should actually be building, and the user should know before I proceed.
+
+This clarifies things significantly, and it's not as bad as it first looked — qa_bot.py is a real, honestly-labeled module with two distinct, intentional routing modes: "centroid" (cosine similarity to intent centroids — a separate, legitimate mechanism) and "exact" (the actual E8 lattice address matching). The 100% result validates the centroid mode, not the E8 lattice mechanism that's the product's actual headline differentiator (32x compression, O(1) hash). Let me check whether the "exact" mode itself has ever been rigorously validated on real data before deciding what to harden.
+
+Bash Check the exact-mode implementation and whether qa_bot has real tests
+IN
+grep -n "def _ask_exact\|routing_mode == .exact\|def __init__" "/e/latticememory/latticememory/qa_bot.py" | head -10
+echo "---"
+grep -rln "qa_bot\|QABot\|routing_mode=.exact" "/e/latticememory/tests/" 2>/dev/null
+
+OUT
+100:    def __init__(
+145:        if routing_mode == "exact" and cache is None:
+325:    def _ask_exact(self, question: str, t0: float) -> QAResponse:
+---
+I'm noticing that there's no test coverage for the qa_bot.py module at all—neither for the "exact" mode that implements the E8-lattice mechanism for closed-set Q&A, nor for the "centroid" mode, which only gets validated through the standalone benchmark script rather than the test suite.
+
+The core issue is that the "100% accuracy" claim on the 16-intent domain only validates the centroid approach, not the E8-lattice exact mechanism that's supposed to be the product's differentiator. The exact mode has never been properly tested with real embeddings and genuine held-out data—every validation either used mock encoders, literal query repeats, or failed on real datasets like PAWS and MS MARCO.
+
+So the real hardening work should be building a rigorous test that actually validates whether the E8-lattice exact mechanism works on a real closed-vocabulary domain with genuine embeddings and a proper held-out split, which is the test that's been missing all along. I'll use a standard public dataset like CLINC150 from Hugging Face—it's a well-established intent classification benchmark with 150 intents that I can subset to around 16 for testing, and it already has clean train/test splits built in, avoiding any hand-curation bias. Let me check if it loads properly through the datasets library.
+
+Confirmed: neither qa_bot mode has any test coverage in the actual pytest suite. Given this, the real gap is clear — the E8-lattice exact mechanism (the product's actual differentiator) has never been rigorously tested on real embeddings with a genuine held-out split, on any closed-vocabulary domain. That's the test that's actually missing. Let me build it properly, using a real public intent-classification dataset rather than hand-picked examples.
+
+Bash Check if CLINC150 small-intent dataset is available for a genuine closed-vocabulary test
+IN
+python -c "
+from datasets import load_dataset
+ds = load_dataset('clinc_oos', 'small')
+print(ds)
+print(ds['train'][0])
+print(ds['train'].features)
+" 2>&1 | tail -20
+
+OUT
+
+Generating train split:   0%|          | 0/7600 [00:00<?, ? examples/s]
+Generating train split: 100%|##########| 7600/7600 [00:00<00:00, 312759.00 examples/s]
+
+Generating validation split:   0%|          | 0/3100 [00:00<?, ? examples/s]
+Generating validation split: 100%|##########| 3100/3100 [00:00<00:00, 442557.60 examples/s]
+
+Generating test split:   0%|          | 0/5500 [00:00<?, ? examples/s]
+Generating test split: 100%|##########| 5500/5500 [00:00<00:00, 684977.49 examples/s]
+DatasetDict({
+    train: Dataset({
+        features: ['text', 'intent'],
+        num_rows: 7600
+    })
+    validation: Dataset({
+        features: ['text', 'intent'],
+        num_rows: 3100
+    })
+    test: Dataset({
+        features: ['text', 'intent'],
+        num_rows: 5500
+    })
+})
+{'text': 'can you walk me through setting up direct deposits to my bank of internet savings account', 'intent': 108}
+{'text': Value('string'), 'intent': ClassLabel(names=['restaurant_reviews', 'nutrition_info', 'account_blocked', 'oil_change_how', 'time', 'weather', 'redeem_rewards', 'interest_rate', 'gas_type', 'accept_reservations', 'smart_home', 'user_name', 'report_lost_card', 'repeat', 'whisper_mode', 'what_are_your_hobbies', 'order', 'jump_start', 'schedule_meeting', 'meeting_schedule', 'freeze_account', 'what_song', 'meaning_of_life', 'restaurant_reservation', 'traffic', 'make_call', 'text', 'bill_balance', 'improve_credit_score', 'change_language', 'no', 'measurement_conversion', 'timer', 'flip_coin', 'do_you_have_pets', 'balance', 'tell_joke', 'last_maintenance', 'exchange_rate', 'uber', 'car_rental', 'credit_limit', 'oos', 'shopping_list', 'expiration_date', 'routing', 'meal_suggestion', 'tire_change', 'todo_list', 'card_declined', 'rewards_balance', 'change_accent', 'vaccines', 'reminder_update', 'food_last', 'change_ai_name', 'bill_due', 'who_do_you_work_for', 'share_location', 'international_visa', 'calendar', 'translate', 'carry_on', 'book_flight', 'insurance_change', 'todo_list_update', 'timezone', 'cancel_reservation', 'transactions', 'credit_score', 'report_fraud', 'spending_history', 'directions', 'spelling', 'insurance', 'what_is_your_name', 'reminder', 'where_are_you_from', 'distance', 'payday', 'flight_status', 'find_phone', 'greeting', 'alarm', 'order_status', 'confirm_reservation', 'cook_time', 'damaged_card', 'reset_settings', 'pin_change', 'replacement_card_duration', 'new_card', 'roll_dice', 'income', 'taxes', 'date', 'who_made_you', 'pto_request', 'tire_pressure', 'how_old_are_you', 'rollover_401k', 'pto_request_status', 'how_busy', 'application_status', 'recipe', 'calendar_update', 'play_music', 'yes', 'direct_deposit', 'credit_limit_change', 'gas', 'pay_bill', 'ingredients_list', 'lost_luggage', 'goodbye', 'what_can_i_ask_you', 'book_hotel', 'are_you_a_bot', 'next_song', 'change_speed', 'plug_type', 'maybe', 'w2', 'oil_change_when', 'thank_you', 'shopping_list_update', 'pto_balance', 'order_checks', 'travel_alert', 'fun_fact', 'sync_device', 'schedule_maintenance', 'apr', 'transfer', 'ingredient_substitution', 'calories', 'current_location', 'international_fees', 'calculator', 'definition', 'next_holiday', 'update_playlist', 'mpg', 'min_payment', 'change_user_name', 'restaurant_suggestion', 'travel_notification', 'cancel', 'pto_used', 'travel_suggestion', 'change_volume'])}
+I'm looking at CLINC150's small configuration which has proper train/validation/test splits with real intent labels—about 150 intents total with genuine held-out paraphrases. I'll select 16 intents to match the existing framing for consistency, then use the training split utterances as canonical examples for constructing the E8 address.
+
+For the evaluation, I'll use the actual shipped encoder and build a real E8LatticeDB to index the training utterances, then query against the test split's held-out paraphrases to measure whether the lattice correctly routes to the same intent's canonical representation. This is the rigorous, real-data validation that's been missing. I'm going to write this as a script in the scratch directory following the same pattern as the existing retrieval work.
+
+This is exactly the dataset I need — CLINC150 has real train/test splits with genuine held-out paraphrases per intent, including a literal smart_home intent matching the existing framing. Building the real test now: real encoder, real E8 lattice exact-address mechanism (not centroids), genuine train/held-out-test split.
+
+Write E:\latticememory\scratch\closed_vocab_validation\test_e8_exact_closed_vocab.py
+123 lines
+"""
+The rigorous test that's been missing: does the actual E8 lattice exact/
+Hamming-1 address mechanism (E8LatticeDB - the real shipped retrieval path,
+NOT the separate centroid-classification mode in qa_bot.py) work on a real
+closed-vocabulary domain, with a real encoder and a genuine held-out split?
+
+Every prior "it works" claim for this mechanism turned out to be either a
+mock encoder, a literal-repeat query (not a real held-out paraphrase), or a
+different algorithm entirely (qa_bot.py's "centroid" mode, which is honest
+and real but isn't the E8-address mechanism this product's headline pitch -
+32x compression, O(1) hash hit - actually depends on).
+
+Uses CLINC150 ("small" config) - a real public intent-classification dataset
+with genuine train/test splits. Selects 16 intents (matching the existing
+"16-command" framing for comparability), builds the E8 exact-address index
+from TRAIN utterances only, evaluates against TEST utterances - genuinely
+different wording the index has never seen, not memorized training strings.
+"""
+import json
+from pathlib import Path
+
+import torch
+from datasets import load_dataset
+from sentence_transformers import SentenceTransformer
+
+from latticememory.rag.e8_retriever import E8LatticeDB
+
+OUT = Path(__file__).parent
+MODEL = "dfrokido/bge-large-e8-snap"
+
+# 16 intents, picked to mirror the existing "16-command smart-home" framing
+# (includes the literal smart_home intent) plus a spread of other domains -
+# not cherry-picked for ease, fixed before looking at any results.
+SELECTED_INTENTS = [
+    "smart_home", "alarm", "timer", "weather", "play_music", "calendar",
+    "reminder", "translate", "spelling", "flip_coin", "roll_dice",
+    "tell_joke", "greeting", "goodbye", "thank_you", "date",
+]
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+print(f"Device: {device}")
+
+print("Loading CLINC150 (small config)...")
+ds = load_dataset("clinc_oos", "small")
+intent_names = ds["train"].features["intent"].names
+
+train_rows = [r for r in ds["train"] if intent_names[r["intent"]] in SELECTED_INTENTS]
+test_rows = [r for r in ds["test"] if intent_names[r["intent"]] in SELECTED_INTENTS]
+print(f"Selected {len(SELECTED_INTENTS)} intents.")
+print(f"Train utterances: {len(train_rows)}  Held-out test utterances: {len(test_rows)}")
+
+# Sanity check: confirm test utterances are genuinely distinct strings from train
+train_texts_set = {r["text"] for r in train_rows}
+overlap = sum(1 for r in test_rows if r["text"] in train_texts_set)
+print(f"Test utterances that are verbatim-identical to a train utterance: {overlap}/{len(test_rows)} "
+      f"(should be ~0 - confirms this is a genuine held-out test, not literal repeats)")
+
+print(f"\nLoading real encoder: {MODEL}...")
+encoder = SentenceTransformer(MODEL, device=device)
+d_model = encoder.get_sentence_embedding_dimension()
+print(f"d_model: {d_model}")
+
+print("\nBuilding E8LatticeDB from TRAIN utterances only (one canonical doc per intent: first train utterance)...")
+# One canonical representative per intent (mirrors how a real closed-vocabulary
+# cache would be seeded: a canonical phrasing per intent, not every variant).
+canonical_by_intent = {}
+for r in train_rows:
+    intent = intent_names[r["intent"]]
+    if intent not in canonical_by_intent:
+        canonical_by_intent[intent] = r["text"]
+
+db = E8LatticeDB(d_model=d_model, device=device)
+canonical_texts = list(canonical_by_intent.values())
+canonical_intents = list(canonical_by_intent.keys())
+canonical_embeddings = encoder.encode(canonical_texts, normalize_embeddings=True, convert_to_tensor=True, device=device)
+for text, intent, emb in zip(canonical_texts, canonical_intents, canonical_embeddings):
+    db.add(text, emb, metadata={"intent": intent})
+print(f"Indexed {len(canonical_texts)} canonical utterances (one per intent).")
+
+print("\nQuerying with held-out TEST utterances (real paraphrases the index has never seen)...")
+correct = 0
+lattice_routed = 0
+wrong_intent = 0
+miss = 0
+rows_out = []
+test_embeddings = encoder.encode([r["text"] for r in test_rows], normalize_embeddings=True, convert_to_tensor=True, device=device)
+for r, emb in zip(test_rows, test_embeddings):
+    true_intent = intent_names[r["intent"]]
+    result = db.query(emb, top_k=1)
+    if result:
+        hit = result[0]
+        hit_intent = hit.metadata.get("intent")
+        path = hit.path if hasattr(hit, "path") else "lattice"
+        lattice_routed += 1
+        if hit_intent == true_intent:
+            correct += 1
+        else:
+            wrong_intent += 1
+    else:
+        miss += 1
+    rows_out.append({"text": r["text"], "true_intent": true_intent})
+
+total = len(test_rows)
+print(f"\n=== RESULT (real encoder, real E8 exact-address mechanism, genuine held-out test) ===")
+print(f"Total held-out queries: {total}")
+print(f"Correctly routed to true intent: {correct} ({correct/total*100:.2f}%)")
+print(f"Routed to WRONG intent (false routing): {wrong_intent} ({wrong_intent/total*100:.2f}%)")
+print(f"Missed (no lattice candidate at all): {miss} ({miss/total*100:.2f}%)")
+
+summary = {
+    "dataset": "clinc_oos/small",
+    "selected_intents": SELECTED_INTENTS,
+    "n_canonical_indexed": len(canonical_texts),
+    "n_held_out_test": total,
+    "verbatim_overlap_train_test": overlap,
+    "correct_intent_routing_rate": correct / total,
+    "wrong_intent_routing_rate": wrong_intent / total,
+    "miss_rate": miss / total,
+}
+with open(OUT / "e8_exact_closed_vocab_result.json", "w", encoding="utf-8") as f:
+    json.dump(summary, f, indent=2)
+print(f"\nWrote summary to {OUT / 'e8_exact_closed_vocab_result.json'}")
+I should verify the actual method signatures for E8LatticeDB before proceeding, since I've been making assumptions about how .add() and .query() work.
+
+Let me verify the actual E8LatticeDB API before running this, since I guessed at method signatures.
+
+Bash Check the real E8LatticeDB API surface
+IN
+grep -n "def \|class " "/e/latticememory/latticememory/rag/e8_retriever.py" | head -40
+
+OUT
+17:class RetrievalHit:
+24:class RetrievalResult:
+31:def _decode_d8(x: torch.Tensor) -> torch.Tensor:
+44:def _e8_nearest(x: torch.Tensor) -> torch.Tensor:
+52:def _build_shell1_codebook(device: torch.device) -> torch.Tensor:
+76:class E8LatticeDB:
+86:    def __init__(self, d_model: int = 1024, device: str | torch.device = "cpu", dtype: torch.dtype = torch.float32):
+100:    def num_documents(self) -> int:
+103:    def _as_vector(self, embedding: torch.Tensor | Iterable[float]) -> torch.Tensor:
+114:    def _quantize_to_indices(self, embedding: torch.Tensor | Iterable[float]) -> bytes:
+126:    def _quantize_batch(self, embeddings: torch.Tensor) -> list[bytes]:
+143:    def add_document(
+160:    def delete_document(self, doc_id: str) -> bool:
+175:    def delete_batch(self, doc_ids: Iterable[str]) -> int:
+179:    def add_batch(
+200:    def retrieve_exact(self, query: torch.Tensor | Iterable[float]) -> list[str]:
+204:    def retrieve_radius_1(self, query: torch.Tensor | Iterable[float]) -> list[str]:
+220:    def retrieve_within_radius(
+241:        def _add(doc_ids: "list[str] | None") -> None:
+335:    def retrieve_probabilistic_beam(
+373:        def _add(doc_ids: "list[str] | None") -> None:
+402:    def _rerank(self, query: torch.Tensor, doc_ids: list[str], top_k: int) -> list[RetrievalHit]:
+413:    def search(
+445:    def save(self, path: str) -> None:
+471:    def load(cls, path: str) -> "E8LatticeDB":
+I need to look more carefully at the actual API methods—add_document, retrieve_exact, retrieve_radius_1, and search—so I can update my script to match their real signatures.
+
+Read E:\latticememory\latticememory\rag\e8_retriever.py (lines 144-208)
+Let me check search() for the most convenient top-level API.
+
+Read E:\latticememory\latticememory\rag\e8_retriever.py (lines 414-448)
+Now I'm looking at the actual API structure — db.add_document() takes a doc ID, embedding, and metadata, while db.search() returns a RetrievalResult with hits that contain doc IDs and scores. I need to check the exact fields on RetrievalHit and RetrievalResult to make sure my script aligns with the real implementation.
+
+Read E:\latticememory\latticememory\rag\e8_retriever.py (lines 18-31)
+Now fixing my script to use the real API.
+
+Edit E:\latticememory\scratch\closed_vocab_validation\test_e8_exact_closed_vocab.py
+Removed 2 lines
+Calling db.search() without a fallback parameter gives me path="miss" when there's no E8/radius-1 candidate, which is the pure lattice-only behavior I need to verify—matching how the original test suite checked E8LatticeDB directly. Since search() uses retrieve_radius_1 (Hamming-1 distance, which includes exact matches), this tests the combined "exact OR Hamming-1" behavior that reflects the real system.
+
+Bash Run the rigorous real-encoder, real-mechanism, genuine held-out closed-vocabulary test
+IN
+cd "/e/latticememory" && python "scratch/closed_vocab_validation/test_e8_exact_closed_vocab.py" 2>&1 | tail -40
+
+OUT
+Command running in background with ID: bka7go39l. Output is being written to: C:\Users\fromi\AppData\Local\Temp\claude\e--N\2dbac89d-75ba-4990-a29f-7998871c72dc\tasks\bka7go39l.output. You will be notified when it completes. To check interim output, use Read on that file path.
+Update Todos
+
+Verify the 100% held-out claim: found it validates qa_bot.py's centroid mode, not the E8-lattice exact mechanism
+
+Confirm neither qa_bot mode has pytest coverage
+
+Build rigorous real-encoder, real-mechanism, genuine-held-out test on CLINC150 (16 intents)
+
+Build thorough open-vocabulary redesign handoff prompt for other IDE
+
+Decide concrete hardening work based on real test result
+Running now — I'll report the real result once it completes, and start drafting the redesign handoff prompt in parallel.
+
+Bash No-op while drafting the redesign prompt in parallel
+IN
+true
+
+OUT
+(Bash completed with no output)
+Now I'm starting to draft the comprehensive handoff prompt for the open-vocabulary algorithmic redesign. I need to structure this carefully with the context about latticememory and the E8 lattice mechanism, then explain the core mathematical problem around why the 128 independent quantization decisions create complexity.
+
+I'll document what's already been tried and failed with exact numbers from the residual MLP adapter experiments, then lay out candidate redesign directions as starting hypotheses—coarser blocking schemes, learned codebooks trained on real embedding distributions, hierarchical addressing, and directions from the semantic hashing literature. I'll point them to the existing evaluation setup in retrieve_paws.py and paws_scored.jsonl with the baseline metrics, emphasizing the need to stay resource-conscious and lightweight since this is an addressing-scheme redesign, not a large-scale model effort, while maintaining the honest reporting culture and not breaking the existing test suite without justification.
+
+I should also flag the centroid-based approach from qa_bot.py as potentially relevant inspiration—coarse clustering trained on real data might be exactly what could work better than fixed E8 quantization for open-vocabulary matching, and a hybrid where learned centroids handle the first routing decision while lattice math refines within clusters could bridge what's already shown promise with the redesign goal. I'm writing this as a handoff prompt in the same docs/manual-results/ style with appropriate dating.
+
+While that test runs, drafting the redesign handoff prompt — this is the big one, so I'm putting real effort into it per your request.
+
+Write E:\latticememory\docs\manual-results\2026-06-24-open-vocabulary-redesign-handoff.md
+74 lines
+# Handoff prompt: open-vocabulary semantic addressing redesign
+
+> Paste everything below this line into the agent session for this work. This is a genuine research attempt, not a bug fix - read the "what's already failed and why" section carefully before writing any code, because the obvious first three things to try have already been tried and conclusively failed.
+
+---
+
+## Context you need before starting
+
+`latticememory` (PyPI: `lattice-memory-e8`, this repo: `E:\latticememory`) snaps text embeddings onto the E8 lattice - the densest known sphere packing in 8 dimensions - as a deterministic address space for fast semantic caching. The pitch: identical or near-identical text gets an O(1) cache hit via an exact (or Hamming-1) lattice address match, at 32x storage compression versus raw float32 embeddings, instead of a full vector similarity search.
+
+**This works genuinely well for one narrow case and does not work at all for the general case**, and this session's job is to find out whether that can be fixed with a different addressing scheme - not a better-trained adapter (already tried, see below).
+
+### The exact mechanism, precisely
+
+`latticememory/rag/e8_retriever.py`, class `E8LatticeDB`:
+- A 1024-dim embedding is split into 128 independent blocks of 8 dimensions each.
+- Each 8-dim block is independently quantized to the nearest of 240 codewords (the E8 root system's shell-1 codebook, kissing number 240 - this part is mathematically correct and has been verified).
+- The 128 quantized block-indices, concatenated, form a 128-byte "address." Two embeddings land on the same address only if **all (or, for Hamming-1 routing, all but one) of the 128 independent quantization decisions agree.**
+
+### Why this fails for open text - the actual mechanism, not just "it's hard"
+
+Real-model validation (`dfrokido/bge-large-e8-snap`, the actual production encoder) against two real public datasets:
+
+| Dataset | Task | Real-model hit rate (exact + Hamming-1) |
+| --- | --- | --- |
+| PAWS (`google-research-datasets/paws`, `labeled_final` test, n=3536 true paraphrases) | Symmetric paraphrase retrieval | **0.45%** |
+| MS MARCO (`microsoft/ms_marco`) | Asymmetric QA retrieval | **0.00%** |
+
+Root cause: any natural embedding drift between a sentence and its paraphrase - even a trivially meaning-preserving reword - is enough to flip several of the 128 independently-quantized blocks to a *different* codeword. Requiring 127-128 independent categorical agreements out of 128 is an astronomically high bar that real paraphrase-level embedding variance essentially never clears. This is a structural property of the addressing scheme, not a training or calibration problem.
+
+### What's already been tried and has conclusively failed - read this before proposing "train an adapter"
+
+A residual-MLP query adapter (`train_lattice_adapter_from_examples` in `latticememory/training.py`, already-built real infrastructure, contrastive + hard-negative loss, address-prediction loss) was trained and evaluated on PAWS three separate times this session (2026-06-24), isolating different variables each time:
+
+| Config | Train examples | Epochs | Train accuracy | Held-out Recall@1 | What it shows |
+| --- | --- | --- | --- | --- | --- |
+| A | 3,000 | 8 | 6.3% | 0.00% | Underfit |
+| B | 3,000 | 25 | 16.8% (still climbing, loss still smoothly decreasing) | 0.00% (mean Hamming distance got *worse*, 38.99→50.05) | **Overfitting** - more training on the same small set hurt generalization, didn't help it |
+| C | 15,000 (5x more data) | 12 | 0.11% (training stalled - too little repetition per example) | 0.00% (but lattice route rate moved 0%→2.15%, still always the *wrong* document) | More data alone, same epoch budget, just shifts the 
+<truncated 228796 bytes>
+
+NOTE: The output was truncated because it was too long. Use a more targeted query or a smaller range to get the information you need.
+

@@ -1,0 +1,45 @@
+{
+  "mode": "train-smoke",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "float32",
+  "use_checkpoint": true,
+  "batch_size": 1,
+  "seq_len": 32,
+  "budget_mb": 6144.0,
+  "under_budget": true,
+  "setup": {
+    "swapped_modules": 196,
+    "blocks": 28,
+    "total_parameters": 596049920,
+    "trainable_parameters": 440401920,
+    "trainable_parameter_tensors": 196
+  },
+  "training": {
+    "steps": 1,
+    "elapsed_seconds": 1.7744290000009642,
+    "losses": [
+      14.79083251953125
+    ],
+    "final_loss": 14.79083251953125,
+    "optimizer_state_entries": 7
+  },
+  "after_load": {
+    "allocated_mb": 2274.2509765625,
+    "reserved_mb": 2276.0,
+    "peak_allocated_mb": 2274.2509765625,
+    "peak_reserved_mb": 2276.0
+  },
+  "after_setup": {
+    "allocated_mb": 2274.3466796875,
+    "reserved_mb": 2340.0,
+    "peak_allocated_mb": 2310.3466796875,
+    "peak_reserved_mb": 2340.0
+  },
+  "after_training": {
+    "allocated_mb": 2410.59716796875,
+    "reserved_mb": 2594.0,
+    "peak_allocated_mb": 2470.8408203125,
+    "peak_reserved_mb": 2594.0
+  }
+}
