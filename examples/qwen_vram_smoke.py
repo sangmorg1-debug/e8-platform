@@ -1,16 +1,19 @@
 """
 Qwen3-0.6B VRAM accounting and tiny block-cycling training smoke.
 
-This script intentionally does not measure quality. It verifies the next
-engineering gate: load the real Qwen checkpoint, swap the target projections to
-BitLinear, freeze non-BitLinear parameters, collect one optimizer block per
-decoder layer, initialize BlockCyclingOptimizer, and optionally run a tiny
-forward/backward smoke under a VRAM budget.
+The default modes verify the next engineering gate: load the real Qwen
+checkpoint, swap the target projections to BitLinear, freeze non-BitLinear
+parameters, collect one optimizer block per decoder layer, initialize
+BlockCyclingOptimizer, and optionally run a tiny forward/backward smoke under a
+VRAM budget. The quality-smoke mode adds a deliberately tiny real-text check:
+compare lambda=0 reference loss, zero-shot ternary loss, and short ramp-training
+loss on local text chunks.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 from dataclasses import dataclass
@@ -35,6 +38,14 @@ from neuro_symbolic import (
 
 MODEL_NAME = "Qwen/Qwen3-0.6B"
 VRAM_BUDGET_MB = 6144.0
+DEFAULT_QUALITY_TEXTS = [
+    "Project N studies whether ternary BitLinear weights can make language model fine tuning fit on consumer GPUs.",
+    "The experiment keeps embeddings and the language modeling head in full precision while projection matrices are compressed.",
+    "Block cycling trains one transformer layer at a time and evicts optimizer momentum state when the active layer changes.",
+    "The quality gate compares continuous weights, zero shot ternary weights, and a very short real text training run.",
+    "A useful smoke test should report honest losses even when a tiny run does not recover model quality.",
+    "The goal is not to prove convergence in one minute, but to catch broken gradients, memory spikes, and impossible baselines.",
+]
 
 
 @dataclass
@@ -138,11 +149,77 @@ def make_random_batch(model: nn.Module, batch_size: int, seq_len: int, device: t
     return torch.randint(0, vocab_size, (batch_size, seq_len), generator=generator, device=device)
 
 
+def load_quality_texts(path: str | None) -> list[str]:
+    if path is None:
+        return DEFAULT_QUALITY_TEXTS
+
+    text = Path(path).read_text(encoding="utf-8")
+    chunks = [line.strip() for line in text.splitlines() if line.strip()]
+    return chunks if chunks else [text]
+
+
+def build_text_batches(tokenizer, texts: list[str], seq_len: int, max_batches: int, device: torch.device) -> torch.Tensor:
+    token_ids: list[int] = []
+    target_tokens = seq_len * max_batches
+    for text in texts:
+        encoded = tokenizer(text, add_special_tokens=False)
+        token_ids.extend(int(token_id) for token_id in encoded["input_ids"])
+        if len(token_ids) >= target_tokens:
+            break
+
+    if len(token_ids) < target_tokens:
+        raise ValueError(
+            f"Not enough tokenized text for {max_batches} batches of seq_len={seq_len}: "
+            f"got {len(token_ids)} tokens, need {target_tokens}."
+        )
+
+    return torch.tensor(token_ids[:target_tokens], dtype=torch.long, device=device).view(max_batches, seq_len)
+
+
 def lambda_schedule(step: int, steps: int, start: float, end: float) -> float:
     if steps <= 1:
         return end
     frac = step / (steps - 1)
     return start + (end - start) * frac
+
+
+@torch.no_grad()
+def evaluate_text_loss(model: nn.Module, batches: torch.Tensor) -> dict[str, float]:
+    model.eval()
+    losses: list[float] = []
+    total_tokens = 0
+    weighted_loss = 0.0
+
+    for row in batches:
+        input_ids = row.unsqueeze(0)
+        out = model(input_ids=input_ids, labels=input_ids)
+        loss = float(out.loss.detach().cpu())
+        losses.append(loss)
+        tokens = int(input_ids.numel())
+        weighted_loss += loss * tokens
+        total_tokens += tokens
+
+    mean_loss = weighted_loss / max(1, total_tokens)
+    return {
+        "loss": mean_loss,
+        "perplexity": float(torch.exp(torch.tensor(mean_loss)).item()),
+        "batches": len(losses),
+        "tokens": total_tokens,
+    }
+
+
+def quality_gate_summary(reference_loss: float, zero_shot_loss: float, trained_loss: float) -> dict[str, object]:
+    zero_delta = zero_shot_loss - reference_loss
+    trained_delta = trained_loss - reference_loss
+    recovered = (zero_shot_loss - trained_loss) / zero_delta if zero_delta > 0 else 0.0
+    return {
+        "zero_shot_loss_delta": zero_delta,
+        "trained_loss_delta": trained_delta,
+        "zero_shot_regressed_vs_reference": zero_shot_loss > reference_loss,
+        "trained_beats_zero_shot": trained_loss < zero_shot_loss,
+        "trained_beats_reference": trained_loss < reference_loss,
+        "recovered_zero_shot_regression_fraction": recovered,
+    }
 
 
 def run_tiny_training_steps(
@@ -209,12 +286,22 @@ def print_report(report: dict[str, object]) -> None:
     print("=" * 88)
 
 
+def json_safe_report(value):
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {key: json_safe_report(inner_value) for key, inner_value in value.items()}
+    if isinstance(value, list):
+        return [json_safe_report(item) for item in value]
+    return value
+
+
 def write_json_report(report: dict[str, object], path: str | None) -> None:
     if not path:
         return
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    out_path.write_text(json.dumps(json_safe_report(report), indent=2, allow_nan=False), encoding="utf-8")
     print(f"JSON report written to {out_path}")
 
 
@@ -314,9 +401,92 @@ def run_train_smoke(args) -> dict[str, object]:
     return report
 
 
+def run_quality_smoke(args) -> dict[str, object]:
+    from transformers import AutoTokenizer
+
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    dtype = resolve_dtype(args.dtype)
+    if device.type == "cuda":
+        torch.cuda.set_device(device)
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats(device)
+
+    print(f"Loading tokenizer and {args.model_name} on {device} with dtype={args.dtype}...")
+    tokenizer = AutoTokenizer.from_pretrained(args.model_name)
+    model = load_qwen_model(args.model_name, dtype, device)
+    after_load = cuda_memory_snapshot(device)
+
+    texts = load_quality_texts(args.quality_text)
+    train_batches = build_text_batches(tokenizer, texts, args.seq_len, args.train_batches, device)
+    eval_batches = build_text_batches(tokenizer, list(reversed(texts)), args.seq_len, args.eval_batches, device)
+
+    print("Preparing BitLinear surgery and BlockCyclingOptimizer...")
+    setup = prepare_qwen_for_block_cycling(
+        model,
+        use_checkpoint=args.use_checkpoint,
+        lambda_value=0.0,
+        lr=args.lr,
+        inactive_lr=args.inactive_lr,
+    )
+    after_setup = cuda_memory_snapshot(device)
+
+    print("Evaluating lambda=0 continuous-reference loss...")
+    set_bitlinear_lambda(model, 0.0)
+    reference = evaluate_text_loss(model, eval_batches)
+
+    print("Evaluating lambda=1 zero-shot ternary loss...")
+    set_bitlinear_lambda(model, 1.0)
+    zero_shot = evaluate_text_loss(model, eval_batches)
+
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device)
+
+    print("Running short real-text lambda-ramp training smoke...")
+    training = run_tiny_training_steps(
+        model,
+        setup,
+        train_batches[: args.batch_size],
+        steps=args.steps,
+        rotate_every=args.rotate_every,
+        lambda_start=args.lambda_start,
+        lambda_end=args.lambda_end,
+    )
+
+    print("Evaluating post-training loss at lambda_end...")
+    set_bitlinear_lambda(model, args.lambda_end)
+    trained = evaluate_text_loss(model, eval_batches)
+    after_training = cuda_memory_snapshot(device)
+
+    quality = quality_gate_summary(reference["loss"], zero_shot["loss"], trained["loss"])
+    report = {
+        "mode": "quality-smoke",
+        "model_name": args.model_name,
+        "device": str(device),
+        "dtype": args.dtype,
+        "use_checkpoint": args.use_checkpoint,
+        "batch_size": args.batch_size,
+        "seq_len": args.seq_len,
+        "train_batches": args.train_batches,
+        "eval_batches": args.eval_batches,
+        "budget_mb": args.budget_mb,
+        "under_budget": after_training["peak_allocated_mb"] <= args.budget_mb if device.type == "cuda" else None,
+        "setup": setup.summary(),
+        "reference_lambda0": reference,
+        "zero_shot_lambda1": zero_shot,
+        "trained_lambda_end": trained,
+        "quality": quality,
+        "training": training,
+        "after_load": after_load,
+        "after_setup": after_setup,
+        "after_training": after_training,
+    }
+    print_report(report)
+    return report
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("dry-run", "train-smoke"), default="dry-run")
+    parser.add_argument("--mode", choices=("dry-run", "train-smoke", "quality-smoke"), default="dry-run")
     parser.add_argument("--model-name", default=MODEL_NAME)
     parser.add_argument("--dtype", choices=("float32", "float16", "bfloat16"), default="float32")
     parser.add_argument("--budget-mb", type=float, default=VRAM_BUDGET_MB)
@@ -331,6 +501,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--steps", type=int, default=1)
     parser.add_argument("--rotate-every", type=int, default=1)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--quality-text", default=None)
+    parser.add_argument("--train-batches", type=int, default=2)
+    parser.add_argument("--eval-batches", type=int, default=2)
     parser.add_argument("--json-out", default=None)
     return parser
 
@@ -339,8 +512,10 @@ def main() -> None:
     args = build_parser().parse_args()
     if args.mode == "dry-run":
         report = run_dry_run(args)
-    else:
+    elif args.mode == "train-smoke":
         report = run_train_smoke(args)
+    else:
+        report = run_quality_smoke(args)
     write_json_report(report, args.json_out)
 
 

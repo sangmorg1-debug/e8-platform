@@ -2,6 +2,7 @@ from pathlib import Path
 
 import torch
 import torch.nn as nn
+import math
 
 from neuro_symbolic import BitLinear, QWEN3_BITLINEAR_TARGETS
 
@@ -94,3 +95,65 @@ def test_prepare_qwen_for_block_cycling_freezes_everything_except_bitlinear():
     assert trainable_ids == bitlinear_ids
     assert all(module.lambda_t.item() == 0.25 for module in model.modules() if isinstance(module, BitLinear))
     assert not model.model.layers[0].keep_full_precision.weight.requires_grad
+
+
+def test_build_text_batches_chunks_real_text_tokens():
+    from examples.qwen_vram_smoke import build_text_batches
+
+    class FakeTokenizer:
+        def __call__(self, text, add_special_tokens=False):
+            return {"input_ids": [int(part) for part in text.split()]}
+
+    batches = build_text_batches(
+        FakeTokenizer(),
+        ["1 2 3", "4 5 6 7"],
+        seq_len=3,
+        max_batches=2,
+        device=torch.device("cpu"),
+    )
+
+    assert batches.tolist() == [[1, 2, 3], [4, 5, 6]]
+
+
+def test_build_text_batches_rejects_too_little_text():
+    from examples.qwen_vram_smoke import build_text_batches
+
+    class FakeTokenizer:
+        def __call__(self, text, add_special_tokens=False):
+            return {"input_ids": [1, 2]}
+
+    try:
+        build_text_batches(FakeTokenizer(), ["tiny"], seq_len=4, max_batches=1, device=torch.device("cpu"))
+    except ValueError as exc:
+        assert "Not enough tokenized text" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_quality_gate_summary_reports_zero_shot_and_training_deltas():
+    from examples.qwen_vram_smoke import quality_gate_summary
+
+    summary = quality_gate_summary(reference_loss=2.0, zero_shot_loss=5.0, trained_loss=4.0)
+
+    assert summary["zero_shot_loss_delta"] == 3.0
+    assert summary["trained_loss_delta"] == 2.0
+    assert summary["zero_shot_regressed_vs_reference"] is True
+    assert summary["trained_beats_zero_shot"] is True
+    assert summary["recovered_zero_shot_regression_fraction"] == 1 / 3
+
+
+def test_parser_accepts_quality_smoke_mode():
+    from examples.qwen_vram_smoke import build_parser
+
+    args = build_parser().parse_args(["--mode", "quality-smoke", "--quality-text", "texts.txt"])
+
+    assert args.mode == "quality-smoke"
+    assert args.quality_text == "texts.txt"
+
+
+def test_json_safe_report_replaces_non_finite_floats():
+    from examples.qwen_vram_smoke import json_safe_report
+
+    safe = json_safe_report({"loss": math.nan, "nested": [math.inf, -math.inf, 1.5]})
+
+    assert safe == {"loss": None, "nested": [None, None, 1.5]}

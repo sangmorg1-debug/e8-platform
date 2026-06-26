@@ -1,0 +1,77 @@
+{
+  "mode": "quality-smoke",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "use_checkpoint": true,
+  "batch_size": 1,
+  "seq_len": 32,
+  "train_batches": 2,
+  "eval_batches": 2,
+  "budget_mb": 6144.0,
+  "under_budget": true,
+  "setup": {
+    "swapped_modules": 196,
+    "blocks": 28,
+    "total_parameters": 596049920,
+    "trainable_parameters": 440401920,
+    "trainable_parameter_tensors": 196
+  },
+  "reference_lambda0": {
+    "loss": 6.630789756774902,
+    "perplexity": 758.0806274414062,
+    "batches": 2,
+    "tokens": 64
+  },
+  "zero_shot_lambda1": {
+    "loss": 16.072810173034668,
+    "perplexity": 9557255.0,
+    "batches": 2,
+    "tokens": 64
+  },
+  "trained_lambda_end": {
+    "loss": 13.67869520187378,
+    "perplexity": 872131.6875,
+    "batches": 2,
+    "tokens": 64
+  },
+  "quality": {
+    "zero_shot_loss_delta": 9.442020416259766,
+    "trained_loss_delta": 7.047905445098877,
+    "zero_shot_regressed_vs_reference": true,
+    "trained_beats_zero_shot": true,
+    "trained_beats_reference": false,
+    "recovered_zero_shot_regression_fraction": 0.2535596054249225
+  },
+  "training": {
+    "steps": 5,
+    "elapsed_seconds": 4.345016100000066,
+    "losses": [
+      6.539834976196289,
+      13.376103401184082,
+      12.036982536315918,
+      12.7840576171875,
+      11.140708923339844
+    ],
+    "final_loss": 11.140708923339844,
+    "optimizer_state_entries": 7
+  },
+  "after_load": {
+    "allocated_mb": 1136.8896484375,
+    "reserved_mb": 1160.0,
+    "peak_allocated_mb": 1136.8896484375,
+    "peak_reserved_mb": 1160.0
+  },
+  "after_setup": {
+    "allocated_mb": 1136.986328125,
+    "reserved_mb": 1180.0,
+    "peak_allocated_mb": 1154.986328125,
+    "peak_reserved_mb": 1180.0
+  },
+  "after_training": {
+    "allocated_mb": 1214.564453125,
+    "reserved_mb": 1364.0,
+    "peak_allocated_mb": 1278.6513671875,
+    "peak_reserved_mb": 1364.0
+  }
+}
