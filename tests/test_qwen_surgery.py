@@ -3,8 +3,12 @@ import torch.nn as nn
 
 from neuro_symbolic import (
     BitLinear,
+    LowRankAdapter,
     QWEN3_BITLINEAR_TARGETS,
+    add_low_rank_adapters,
     collect_bitlinear_layer_blocks,
+    collect_low_rank_adapter_parameters,
+    freeze_non_adapter_parameters,
     set_bitlinear_lambda,
     swap_linear_to_bitlinear,
 )
@@ -126,3 +130,40 @@ def test_collect_bitlinear_layer_blocks_returns_one_block_per_decoder_layer():
     block_param_ids = {id(param) for block in blocks for param in block}
     bitlinear_weight_ids = {id(module.weight) for module in model.modules() if isinstance(module, BitLinear)}
     assert block_param_ids == bitlinear_weight_ids
+
+
+def test_add_low_rank_adapters_wraps_bitlinear_targets_and_preserves_zero_delta_initially():
+    torch.manual_seed(0)
+    model = TinyQwenForCausalLM(hidden_size=8, num_layers=1)
+    swap_linear_to_bitlinear(model, target_modules={"q_proj", "o_proj"}, apply_rmsnorm=False)
+    set_bitlinear_lambda(model, 1.0)
+    input_ids = torch.tensor([[1, 2, 3]])
+    with torch.no_grad():
+        reference = model(input_ids)
+
+    added = add_low_rank_adapters(model, target_modules={"q_proj", "o_proj"}, rank=2, alpha=4.0)
+
+    assert added == 2
+    assert isinstance(model.model.layers[0].self_attn.q_proj, LowRankAdapter)
+    assert isinstance(model.model.layers[0].self_attn.q_proj.base, BitLinear)
+    assert isinstance(model.model.layers[0].self_attn.o_proj, LowRankAdapter)
+    with torch.no_grad():
+        after = model(input_ids)
+    assert torch.allclose(reference, after, atol=1e-6)
+
+
+def test_freeze_non_adapter_parameters_leaves_only_low_rank_weights_trainable():
+    model = TinyQwenForCausalLM(hidden_size=8, num_layers=1)
+    swap_linear_to_bitlinear(model, target_modules={"q_proj"}, apply_rmsnorm=False)
+    add_low_rank_adapters(model, target_modules={"q_proj"}, rank=2, alpha=4.0)
+
+    trainable = freeze_non_adapter_parameters(model)
+    adapter_params = collect_low_rank_adapter_parameters(model)
+
+    assert trainable == len(adapter_params)
+    assert adapter_params
+    assert all(param.requires_grad for param in adapter_params)
+    assert all(
+        param.requires_grad == any(param is adapter_param for adapter_param in adapter_params)
+        for param in model.parameters()
+    )

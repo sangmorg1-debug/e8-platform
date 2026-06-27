@@ -13,7 +13,8 @@ The goal remains held-out generation quality, not just validation loss.
 
 ## Implementation
 
-The corpus now has 60 curated prompt-answer records. Current checked-in split:
+At the time of this probe, the corpus had 60 curated prompt-answer records and
+this split:
 
 | Split | Total records | Prompt rows |
 | --- | ---: | ---: |
@@ -100,3 +101,8 @@ The next quality step should not be another blind short sweep. It should either
 increase real supervised data substantially, compare against a standard
 quantization baseline, or change the compressed target/adapter strategy so the
 model can generate non-collapsed answers before longer training is trusted.
+
+That follow-up was started in
+`docs/qwen_adapter_baseline_comparison_2026-06-27.md`, which records the later
+train-only prompt augmentation, low-rank adapter probe, and bf16/bitsandbytes
+baseline comparison.

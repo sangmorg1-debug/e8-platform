@@ -958,7 +958,13 @@ def test_eval_corpus_builder_emits_valid_records_across_all_splits():
         for i in range(60)
     ]
 
-    records = build_corpus_records(source_texts, prompt_records=prompt_records, target_words=24, stride_words=18)
+    records = build_corpus_records(
+        source_texts,
+        prompt_records=prompt_records,
+        target_words=24,
+        stride_words=18,
+        train_prompt_augmentations=8,
+    )
 
     assert len(DEFAULT_PROMPT_RECORDS) >= 60
     assert {"train", "validation", "test"} <= {row["split"] for row in records}
@@ -967,10 +973,79 @@ def test_eval_corpus_builder_emits_valid_records_across_all_splits():
         split: sum(1 for row in records if row.get("prompt") and row["split"] == split)
         for split in ("train", "validation", "test")
     }
-    assert prompt_counts["train"] >= 30
+    assert prompt_counts["train"] >= 300
     assert prompt_counts["validation"] >= 10
     assert prompt_counts["test"] >= 10
+    assert not any(
+        row["split"] != "train" and str(row["id"]).startswith("qa-aug-")
+        for row in records
+    )
     assert all(row["id"] and row["split"] and row["category"] for row in records)
+
+
+def test_eval_corpus_builder_can_disable_train_prompt_augmentation():
+    from examples.qwen_eval_corpus import build_corpus_records
+
+    prompt_records = [
+        {"category": "baseline", "prompt": f"Prompt {i}?", "expected": f"Expected answer {i}"}
+        for i in range(10)
+    ]
+
+    records = build_corpus_records(
+        {"doc.md": " ".join(f"alpha{i}" for i in range(100))},
+        prompt_records=prompt_records,
+        target_words=24,
+        stride_words=24,
+        train_prompt_augmentations=0,
+    )
+
+    assert not any(str(row["id"]).startswith("qa-aug-") for row in records)
+
+
+def test_baseline_compare_summarizes_success_and_failure_results():
+    from examples.qwen_baseline_compare import summarize_baseline_results
+
+    summary = summarize_baseline_results(
+        [
+            {
+                "name": "full-bfloat16",
+                "status": "ok",
+                "peak_allocated_mb": 2048.0,
+                "generation_quality": {"exact_substring_rate": 0.25, "avg_token_overlap_f1": 0.5},
+            },
+            {"name": "bitsandbytes-8bit", "status": "error", "error": "not supported on this GPU"},
+        ]
+    )
+
+    assert summary["successful"] == 1
+    assert summary["failed"] == 1
+    assert summary["best_generation"]["name"] == "full-bfloat16"
+    assert summary["lowest_peak_mb"]["name"] == "full-bfloat16"
+
+
+def test_adapter_smoke_parser_accepts_mixed_objective_and_adapter_options():
+    from examples.qwen_adapter_smoke import build_parser
+
+    args = build_parser().parse_args([
+        "--corpus-jsonl",
+        "benchmarks/qwen_eval_corpus_v1.jsonl",
+        "--train-objective",
+        "mixed-lm-qa-sft",
+        "--mixed-qa-ratio",
+        "0.75",
+        "--adapter-rank",
+        "8",
+        "--adapter-alpha",
+        "16",
+        "--distill-token-mode",
+        "context",
+    ])
+
+    assert args.train_objective == "mixed-lm-qa-sft"
+    assert args.mixed_qa_ratio == 0.75
+    assert args.adapter_rank == 8
+    assert args.adapter_alpha == 16
+    assert args.distill_token_mode == "context"
 
 
 def test_eval_corpus_builder_rejects_too_few_records():

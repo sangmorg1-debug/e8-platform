@@ -1,0 +1,438 @@
+"""
+Train small full-precision low-rank adapters on top of the compressed Qwen
+BitLinear path and evaluate held-out generation quality.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import torch
+import torch.nn as nn
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from neuro_symbolic import (
+    LowRankAdapter,
+    add_low_rank_adapters,
+    collect_low_rank_adapter_parameters,
+    freeze_non_adapter_parameters,
+    set_bitlinear_lambda,
+    swap_linear_to_bitlinear,
+)
+from examples.qwen_vram_smoke import (
+    CHECKPOINT_SELECTION_MODES,
+    MODEL_NAME,
+    SUPPORTED_DISTILL_TEACHER_MODES,
+    SUPPORTED_DISTILL_TOKEN_MODES,
+    SUPPORTED_SCALING_MODES,
+    TARGET_FAMILIES,
+    TRAIN_OBJECTIVES,
+    build_mixed_lm_qa_sft_batches,
+    build_qa_sft_batches,
+    build_text_batches,
+    corpus_prompt_records,
+    corpus_texts_for_split,
+    cuda_memory_snapshot,
+    distillation_loss,
+    distillation_token_mask,
+    evaluate_generation_quality,
+    evaluate_text_loss,
+    generation_quality_selection_score,
+    json_safe_report,
+    load_eval_corpus,
+    load_qwen_model,
+    print_report,
+    quality_gate_summary,
+    resolve_dtype,
+    select_cached_teacher_logits,
+    select_training_batch_payload,
+    should_eval_checkpoint,
+    target_modules_for_family,
+)
+
+
+def build_training_batches(args, tokenizer, corpus_rows, device: torch.device):
+    train_texts = corpus_texts_for_split(corpus_rows, args.train_split)
+    if args.train_objective == "qa-sft":
+        return build_qa_sft_batches(
+            tokenizer,
+            corpus_prompt_records(corpus_rows, args.train_split),
+            args.seq_len,
+            args.train_batches,
+            device,
+        )
+    if args.train_objective == "mixed-lm-qa-sft":
+        return build_mixed_lm_qa_sft_batches(
+            tokenizer,
+            train_texts,
+            corpus_prompt_records(corpus_rows, args.train_split),
+            args.seq_len,
+            args.train_batches,
+            args.mixed_qa_ratio,
+            device,
+        )
+    return build_text_batches(tokenizer, train_texts, args.seq_len, args.train_batches, device)
+
+
+def capture_adapter_weights(model: nn.Module) -> list[dict[str, torch.Tensor]]:
+    snapshots = []
+    for module in model.modules():
+        if isinstance(module, LowRankAdapter):
+            snapshots.append(
+                {
+                    "lora_a": module.lora_a.weight.detach().cpu().clone(),
+                    "lora_b": module.lora_b.weight.detach().cpu().clone(),
+                }
+            )
+    return snapshots
+
+
+def restore_adapter_weights(model: nn.Module, snapshot: list[dict[str, torch.Tensor]]) -> None:
+    modules = [module for module in model.modules() if isinstance(module, LowRankAdapter)]
+    if len(modules) != len(snapshot):
+        raise ValueError(f"Snapshot has {len(snapshot)} adapters, but model has {len(modules)}.")
+    with torch.no_grad():
+        for module, state in zip(modules, snapshot):
+            module.lora_a.weight.copy_(state["lora_a"].to(device=module.lora_a.weight.device, dtype=module.lora_a.weight.dtype))
+            module.lora_b.weight.copy_(state["lora_b"].to(device=module.lora_b.weight.device, dtype=module.lora_b.weight.dtype))
+
+
+def build_lambda0_teacher_cache(model: nn.Module, batch_pool) -> torch.Tensor:
+    was_training = model.training
+    set_bitlinear_lambda(model, 0.0)
+    model.eval()
+    cached_rows = []
+    input_pool = batch_pool["input_ids"] if isinstance(batch_pool, dict) else batch_pool
+    with torch.no_grad():
+        for row in input_pool:
+            cached_rows.append(model(input_ids=row.unsqueeze(0)).logits.detach().cpu())
+    set_bitlinear_lambda(model, 1.0)
+    if was_training:
+        model.train()
+    return torch.cat(cached_rows, dim=0)
+
+
+def choose_adapter_checkpoint(current: dict[str, object] | None, candidate: dict[str, object], mode: str):
+    if current is None:
+        return candidate
+    if mode == "generation":
+        cand = float(candidate.get("generation_selection_score", float("-inf")))
+        cur = float(current.get("generation_selection_score", float("-inf")))
+        if cand > cur:
+            return candidate
+        if cand < cur:
+            return current
+    cand_recovery = float(candidate["recovered_zero_shot_regression_fraction"])
+    cur_recovery = float(current["recovered_zero_shot_regression_fraction"])
+    if cand_recovery > cur_recovery:
+        return candidate
+    if cand_recovery == cur_recovery and float(candidate["loss"]) < float(current["loss"]):
+        return candidate
+    return current
+
+
+def run_adapter_training_steps(
+    model: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    batch_pool,
+    *,
+    steps: int,
+    batch_size: int,
+    eval_batches: torch.Tensor,
+    reference_loss: float,
+    zero_shot_loss: float,
+    eval_checkpoint_every: int,
+    distill_weight: float,
+    distill_temperature: float,
+    distill_teacher_mode: str,
+    distill_token_mode: str,
+    eval_generation_fn,
+    checkpoint_selection: str,
+) -> dict[str, object]:
+    if checkpoint_selection not in CHECKPOINT_SELECTION_MODES:
+        raise ValueError(f"Unsupported checkpoint_selection {checkpoint_selection!r}.")
+    teacher_cache = None
+    if distill_weight > 0 and distill_teacher_mode == "cached-lambda0":
+        teacher_cache = build_lambda0_teacher_cache(model, batch_pool)
+
+    losses: list[float] = []
+    task_losses: list[float] = []
+    distill_losses: list[float] = []
+    eval_checkpoints: list[dict[str, object]] = []
+    best_eval_checkpoint = None
+    best_snapshot = None
+    start = time.perf_counter()
+
+    set_bitlinear_lambda(model, 1.0)
+    model.train()
+    for step in range(steps):
+        payload = select_training_batch_payload(batch_pool, step, batch_size)
+        input_ids = payload["input_ids"]
+        labels = payload["labels"]
+        batch_indices = payload["indices"]
+
+        teacher_logits = None
+        if distill_weight > 0:
+            if distill_teacher_mode == "cached-lambda0":
+                teacher_logits = select_cached_teacher_logits(teacher_cache, batch_indices, input_ids.device)
+            else:
+                set_bitlinear_lambda(model, 0.0)
+                model.eval()
+                with torch.no_grad():
+                    teacher_logits = model(input_ids=input_ids).logits.detach()
+                set_bitlinear_lambda(model, 1.0)
+                model.train()
+
+        optimizer.zero_grad(set_to_none=True)
+        set_bitlinear_lambda(model, 1.0)
+        out = model(input_ids=input_ids, labels=labels)
+        task_loss = out.loss
+        distill = (
+            distillation_loss(
+                out.logits,
+                teacher_logits,
+                temperature=distill_temperature,
+                token_mask=distillation_token_mask(payload, distill_token_mode),
+            )
+            if teacher_logits is not None
+            else out.loss.new_zeros(())
+        )
+        total_loss = task_loss + (distill_weight * distill)
+        total_loss.backward()
+        optimizer.step()
+
+        losses.append(float(total_loss.detach().cpu()))
+        task_losses.append(float(task_loss.detach().cpu()))
+        distill_losses.append(float(distill.detach().cpu()))
+        print(
+            f"  step={step + 1}/{steps} "
+            f"batch_indices={batch_indices} "
+            f"loss={losses[-1]:.4f} "
+            f"task_loss={task_losses[-1]:.4f} "
+            f"distill_loss={distill_losses[-1]:.4f}"
+        )
+
+        if should_eval_checkpoint(step, steps, eval_checkpoint_every):
+            set_bitlinear_lambda(model, 1.0)
+            metrics = evaluate_text_loss(model, eval_batches)
+            quality = quality_gate_summary(reference_loss, zero_shot_loss, metrics["loss"])
+            checkpoint = {"step": step + 1, **metrics, **quality}
+            if eval_generation_fn is not None:
+                generation_quality = eval_generation_fn(model)
+                checkpoint["generation_quality"] = generation_quality
+                checkpoint["generation_selection_score"] = generation_quality_selection_score(generation_quality)
+            eval_checkpoints.append(checkpoint)
+            chosen = choose_adapter_checkpoint(best_eval_checkpoint, checkpoint, checkpoint_selection)
+            if chosen is checkpoint:
+                best_eval_checkpoint = checkpoint
+                best_snapshot = capture_adapter_weights(model)
+            print(
+                f"  eval_checkpoint step={step + 1}/{steps} "
+                f"loss={metrics['loss']:.4f} "
+                f"recovery={quality['recovered_zero_shot_regression_fraction']:.4f}"
+            )
+            model.train()
+
+    if best_snapshot is not None:
+        restore_adapter_weights(model, best_snapshot)
+
+    return {
+        "steps": steps,
+        "checkpoint_selection": checkpoint_selection,
+        "distill_weight": distill_weight,
+        "distill_temperature": distill_temperature,
+        "distill_teacher_mode": distill_teacher_mode,
+        "distill_token_mode": distill_token_mode,
+        "cached_teacher_rows": int(teacher_cache.shape[0]) if teacher_cache is not None else 0,
+        "eval_checkpoints": eval_checkpoints,
+        "best_eval_checkpoint": best_eval_checkpoint,
+        "elapsed_seconds": time.perf_counter() - start,
+        "losses": losses,
+        "task_losses": task_losses,
+        "distill_losses": distill_losses,
+        "final_loss": losses[-1] if losses else None,
+        "final_task_loss": task_losses[-1] if task_losses else None,
+        "final_distill_loss": distill_losses[-1] if distill_losses else None,
+    }
+
+
+def run_adapter_smoke(args) -> dict[str, object]:
+    from transformers import AutoTokenizer
+
+    if args.train_objective not in TRAIN_OBJECTIVES:
+        raise ValueError(f"Unsupported train_objective {args.train_objective!r}.")
+    if args.distill_teacher_mode not in SUPPORTED_DISTILL_TEACHER_MODES:
+        raise ValueError(f"Unsupported distill_teacher_mode {args.distill_teacher_mode!r}.")
+    if args.distill_token_mode not in SUPPORTED_DISTILL_TOKEN_MODES:
+        raise ValueError(f"Unsupported distill_token_mode {args.distill_token_mode!r}.")
+
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    dtype = resolve_dtype(args.dtype)
+    if device.type == "cuda":
+        torch.cuda.set_device(device)
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats(device)
+
+    tokenizer = AutoTokenizer.from_pretrained(args.model_name)
+    corpus_rows = load_eval_corpus(args.corpus_jsonl)
+    train_batches = build_training_batches(args, tokenizer, corpus_rows, device)
+    eval_texts = corpus_texts_for_split(corpus_rows, args.eval_split)
+    eval_batches = build_text_batches(tokenizer, eval_texts, args.seq_len, args.eval_batches, device)
+    generation_records = corpus_prompt_records(corpus_rows, args.generation_split) if args.generation_records > 0 else []
+    checkpoint_generation_records = (
+        corpus_prompt_records(corpus_rows, args.checkpoint_generation_split)
+        if args.checkpoint_generation_records > 0
+        else []
+    )
+
+    print(f"Loading tokenizer and {args.model_name} on {device} with dtype={args.dtype}...")
+    model = load_qwen_model(args.model_name, dtype, device)
+    target_modules = target_modules_for_family(args.target_family)
+    swapped = swap_linear_to_bitlinear(
+        model,
+        target_modules=target_modules,
+        use_checkpoint=args.use_checkpoint,
+        scaling_mode=args.scaling_mode,
+    )
+    set_bitlinear_lambda(model, 0.0)
+    reference = evaluate_text_loss(model, eval_batches)
+    set_bitlinear_lambda(model, 1.0)
+    zero_shot = evaluate_text_loss(model, eval_batches)
+
+    added_adapters = add_low_rank_adapters(
+        model,
+        target_modules=target_modules,
+        rank=args.adapter_rank,
+        alpha=args.adapter_alpha,
+    )
+    trainable_tensors = freeze_non_adapter_parameters(model)
+    adapter_params = collect_low_rank_adapter_parameters(model)
+    optimizer = torch.optim.AdamW(adapter_params, lr=args.adapter_lr)
+
+    eval_generation_fn = None
+    if checkpoint_generation_records:
+        def eval_generation_fn(eval_model):
+            return evaluate_generation_quality(
+                eval_model,
+                tokenizer,
+                checkpoint_generation_records,
+                device,
+                max_records=args.checkpoint_generation_records,
+                max_new_tokens=args.checkpoint_max_new_tokens,
+            )
+
+    training = run_adapter_training_steps(
+        model,
+        optimizer,
+        train_batches,
+        steps=args.steps,
+        batch_size=args.batch_size,
+        eval_batches=eval_batches,
+        reference_loss=reference["loss"],
+        zero_shot_loss=zero_shot["loss"],
+        eval_checkpoint_every=args.eval_checkpoint_every,
+        distill_weight=args.distill_weight,
+        distill_temperature=args.distill_temperature,
+        distill_teacher_mode=args.distill_teacher_mode,
+        distill_token_mode=args.distill_token_mode,
+        eval_generation_fn=eval_generation_fn,
+        checkpoint_selection=args.checkpoint_selection,
+    )
+
+    set_bitlinear_lambda(model, 1.0)
+    source_loss = evaluate_text_loss(model, eval_batches)
+    source_generation = None
+    if generation_records:
+        source_generation = evaluate_generation_quality(
+            model,
+            tokenizer,
+            generation_records,
+            device,
+            max_records=args.generation_records,
+            max_new_tokens=args.max_new_tokens,
+        )
+    peak = cuda_memory_snapshot(device)
+    report = {
+        "mode": "qwen-adapter-smoke",
+        "model_name": args.model_name,
+        "device": str(device),
+        "dtype": args.dtype,
+        "target_family": args.target_family,
+        "target_modules": list(target_modules),
+        "scaling_mode": args.scaling_mode,
+        "train_objective": args.train_objective,
+        "mixed_qa_ratio": args.mixed_qa_ratio if args.train_objective == "mixed-lm-qa-sft" else None,
+        "adapter_rank": args.adapter_rank,
+        "adapter_alpha": args.adapter_alpha,
+        "adapter_lr": args.adapter_lr,
+        "swapped_modules": swapped,
+        "added_adapters": added_adapters,
+        "trainable_adapter_tensors": trainable_tensors,
+        "trainable_adapter_parameters": sum(param.numel() for param in adapter_params),
+        "reference_lambda0": reference,
+        "zero_shot_lambda1": zero_shot,
+        "source_adapter_lambda1": source_loss,
+        "source_generation_quality": source_generation,
+        "quality": quality_gate_summary(reference["loss"], zero_shot["loss"], source_loss["loss"]),
+        "training": training,
+        "source_peak": peak,
+    }
+    print_report(report)
+    return report
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model-name", default=MODEL_NAME)
+    parser.add_argument("--dtype", choices=("float32", "float16", "bfloat16"), default="bfloat16")
+    parser.add_argument("--no-checkpoint", dest="use_checkpoint", action="store_false")
+    parser.set_defaults(use_checkpoint=True)
+    parser.add_argument("--corpus-jsonl", default="benchmarks/qwen_eval_corpus_v1.jsonl")
+    parser.add_argument("--train-split", choices=("train", "validation", "test"), default="train")
+    parser.add_argument("--eval-split", choices=("train", "validation", "test"), default="validation")
+    parser.add_argument("--generation-split", choices=("train", "validation", "test"), default="test")
+    parser.add_argument("--generation-records", type=int, default=4)
+    parser.add_argument("--max-new-tokens", type=int, default=32)
+    parser.add_argument("--checkpoint-selection", choices=CHECKPOINT_SELECTION_MODES, default="generation")
+    parser.add_argument("--checkpoint-generation-split", choices=("train", "validation", "test"), default="validation")
+    parser.add_argument("--checkpoint-generation-records", type=int, default=4)
+    parser.add_argument("--checkpoint-max-new-tokens", type=int, default=32)
+    parser.add_argument("--train-objective", choices=TRAIN_OBJECTIVES, default="mixed-lm-qa-sft")
+    parser.add_argument("--mixed-qa-ratio", type=float, default=0.67)
+    parser.add_argument("--target-family", choices=tuple(TARGET_FAMILIES), default="attention_gate")
+    parser.add_argument("--scaling-mode", choices=SUPPORTED_SCALING_MODES, default="mean")
+    parser.add_argument("--steps", type=int, default=56)
+    parser.add_argument("--batch-size", type=int, default=2)
+    parser.add_argument("--seq-len", type=int, default=64)
+    parser.add_argument("--train-batches", type=int, default=24)
+    parser.add_argument("--eval-batches", type=int, default=8)
+    parser.add_argument("--adapter-rank", type=int, default=4)
+    parser.add_argument("--adapter-alpha", type=float, default=8.0)
+    parser.add_argument("--adapter-lr", type=float, default=0.0005)
+    parser.add_argument("--eval-checkpoint-every", type=int, default=28)
+    parser.add_argument("--distill-weight", type=float, default=0.5)
+    parser.add_argument("--distill-temperature", type=float, default=2.0)
+    parser.add_argument("--distill-teacher-mode", choices=SUPPORTED_DISTILL_TEACHER_MODES, default="cached-lambda0")
+    parser.add_argument("--distill-token-mode", choices=SUPPORTED_DISTILL_TOKEN_MODES, default="context")
+    parser.add_argument("--json-out", default=None)
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+    report = run_adapter_smoke(args)
+    if args.json_out:
+        out_path = Path(args.json_out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(json_safe_report(report), indent=2, allow_nan=False), encoding="utf-8")
+        print(f"JSON report written to {out_path}")
+
+
+if __name__ == "__main__":
+    main()

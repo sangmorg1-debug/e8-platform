@@ -21,12 +21,14 @@ Original E8-gate proof layout:
 | validation | 46 |
 | test | 32 |
 
-The corpus was later regenerated in the QA-SFT and mixed-objective passes so
-prompt rows could exist in the train split. Current checked-in layout:
+The corpus was later regenerated in the QA-SFT, mixed-objective, and
+adapter/baseline passes so prompt rows could exist in the train split and the
+train side could be augmented without contaminating validation or test. Current
+checked-in layout:
 
 | Split | Records |
 | --- | ---: |
-| train | 184 |
+| train | 480 |
 | validation | 52 |
 | test | 32 |
 
@@ -40,12 +42,13 @@ held-out prompts:
 
 | Split | Prompt rows |
 | --- | ---: |
-| train | 37 |
+| train | 333 |
 | validation | 12 |
 | test | 12 |
 
 The measured E8 results below were collected against the original proof layout.
-The QA-SFT and mixed-objective reports record the regenerated corpus results.
+The QA-SFT, mixed-objective, adapter, and baseline-comparison reports record the
+later regenerated corpus results.
 
 ## Proof Command
 

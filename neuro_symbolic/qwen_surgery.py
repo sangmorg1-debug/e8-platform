@@ -21,6 +21,38 @@ QWEN3_BITLINEAR_TARGETS = frozenset(
 )
 
 
+class LowRankAdapter(nn.Module):
+    """Low-rank residual adapter for Linear-like projection modules.
+
+    The wrapped base module stays in the forward path. The adapter starts as a
+    zero delta because ``lora_b`` is zero-initialized, matching LoRA's safe
+    initialization behavior without adding a PEFT dependency.
+    """
+
+    def __init__(self, base: nn.Module, *, rank: int = 4, alpha: float = 8.0) -> None:
+        super().__init__()
+        if rank < 1:
+            raise ValueError("rank must be >= 1.")
+        if not hasattr(base, "in_features") or not hasattr(base, "out_features"):
+            raise ValueError("LowRankAdapter base module must expose in_features and out_features.")
+
+        self.base = base
+        self.rank = int(rank)
+        self.alpha = float(alpha)
+        self.scaling = self.alpha / self.rank
+        in_features = int(getattr(base, "in_features"))
+        out_features = int(getattr(base, "out_features"))
+        dtype = next(base.parameters()).dtype
+        device = next(base.parameters()).device
+        self.lora_a = nn.Linear(in_features, self.rank, bias=False).to(device=device, dtype=dtype)
+        self.lora_b = nn.Linear(self.rank, out_features, bias=False).to(device=device, dtype=dtype)
+        nn.init.kaiming_uniform_(self.lora_a.weight, a=5**0.5)
+        nn.init.zeros_(self.lora_b.weight)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.base(x) + (self.lora_b(self.lora_a(x)) * self.scaling)
+
+
 def swap_linear_to_bitlinear(
     model: nn.Module,
     target_modules: Iterable[str] = QWEN3_BITLINEAR_TARGETS,
@@ -65,6 +97,48 @@ def swap_linear_to_bitlinear(
             swapped += 1
 
     return swapped
+
+
+def add_low_rank_adapters(
+    model: nn.Module,
+    target_modules: Iterable[str] = QWEN3_BITLINEAR_TARGETS,
+    *,
+    rank: int = 4,
+    alpha: float = 8.0,
+) -> int:
+    """Wrap selected Linear-like children with trainable low-rank adapters."""
+
+    targets = set(target_modules)
+    wrapped = 0
+    for parent in model.modules():
+        for child_name, child in list(parent.named_children()):
+            if child_name not in targets or isinstance(child, LowRankAdapter):
+                continue
+            if not isinstance(child, (nn.Linear, BitLinear)):
+                continue
+            setattr(parent, child_name, LowRankAdapter(child, rank=rank, alpha=alpha))
+            wrapped += 1
+    return wrapped
+
+
+def collect_low_rank_adapter_parameters(model: nn.Module) -> list[nn.Parameter]:
+    params: list[nn.Parameter] = []
+    for module in model.modules():
+        if isinstance(module, LowRankAdapter):
+            params.extend(module.lora_a.parameters())
+            params.extend(module.lora_b.parameters())
+    return params
+
+
+def freeze_non_adapter_parameters(model: nn.Module) -> int:
+    adapter_param_ids = {id(param) for param in collect_low_rank_adapter_parameters(model)}
+    trainable = 0
+    for param in model.parameters():
+        is_adapter = id(param) in adapter_param_ids
+        param.requires_grad = is_adapter
+        if is_adapter:
+            trainable += 1
+    return trainable
 
 
 def set_bitlinear_lambda(model: nn.Module, value: float) -> None:

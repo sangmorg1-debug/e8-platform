@@ -20,7 +20,16 @@ from .lattice import (
 from .merge import slerp, scale_aware_slerp, ties_merge_weights, out_of_core_merge
 from .kernels import FusedLinearCrossEntropy, pack_sequences, FusedPackedTernaryLinear, FusedPacked2BitLinear
 from .lcsb import LCSBBlockWrapper, apply_lcsb_wrappers, set_active_lcsb_block
-from .qwen_surgery import QWEN3_BITLINEAR_TARGETS, swap_linear_to_bitlinear, set_bitlinear_lambda, collect_bitlinear_layer_blocks
+from .qwen_surgery import (
+    LowRankAdapter,
+    QWEN3_BITLINEAR_TARGETS,
+    add_low_rank_adapters,
+    collect_bitlinear_layer_blocks,
+    collect_low_rank_adapter_parameters,
+    freeze_non_adapter_parameters,
+    set_bitlinear_lambda,
+    swap_linear_to_bitlinear,
+)
 
 __all__ = [
     "stochastic_rounding",
@@ -55,8 +64,12 @@ __all__ = [
     "LCSBBlockWrapper",
     "apply_lcsb_wrappers",
     "set_active_lcsb_block",
+    "LowRankAdapter",
     "QWEN3_BITLINEAR_TARGETS",
+    "add_low_rank_adapters",
     "swap_linear_to_bitlinear",
     "set_bitlinear_lambda",
     "collect_bitlinear_layer_blocks",
+    "collect_low_rank_adapter_parameters",
+    "freeze_non_adapter_parameters",
 ]

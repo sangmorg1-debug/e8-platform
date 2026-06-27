@@ -331,6 +331,17 @@ DEFAULT_PROMPT_RECORDS = (
     },
 )
 
+TRAIN_PROMPT_AUGMENTATION_TEMPLATES = (
+    "In Project N, {prompt}",
+    "Answer this Project N check: {prompt}",
+    "For the compressed Qwen path, {prompt}",
+    "State the current Project N answer: {prompt}",
+    "Give the short engineering answer: {prompt}",
+    "When reviewing Project N results, {prompt}",
+    "For the 6GB Qwen compression work, {prompt}",
+    "In the held-out generation gate, {prompt}",
+)
+
 
 def _slug(text: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
@@ -355,6 +366,34 @@ def prompt_split_for_index(index: int) -> str:
     return "test"
 
 
+def augmented_train_prompt_records(
+    prompt_records: tuple[dict[str, str], ...] | list[dict[str, str]],
+    *,
+    augmentations_per_train_prompt: int,
+) -> list[dict[str, object]]:
+    if augmentations_per_train_prompt < 0:
+        raise ValueError("augmentations_per_train_prompt must be >= 0.")
+    if augmentations_per_train_prompt == 0:
+        return []
+
+    augmented: list[dict[str, object]] = []
+    for prompt_idx, prompt_record in enumerate(prompt_records):
+        if prompt_split_for_index(prompt_idx) != "train":
+            continue
+        for aug_idx in range(augmentations_per_train_prompt):
+            template = TRAIN_PROMPT_AUGMENTATION_TEMPLATES[aug_idx % len(TRAIN_PROMPT_AUGMENTATION_TEMPLATES)]
+            augmented.append(
+                {
+                    "base_prompt_idx": prompt_idx,
+                    "augmentation_idx": aug_idx,
+                    "category": prompt_record["category"],
+                    "prompt": template.format(prompt=prompt_record["prompt"]),
+                    "expected": prompt_record["expected"],
+                }
+            )
+    return augmented
+
+
 def chunk_words(text: str, *, target_words: int, stride_words: int) -> list[str]:
     words = re.findall(r"\S+", text)
     if not words:
@@ -374,6 +413,7 @@ def build_corpus_records(
     source_texts: dict[str, str],
     *,
     prompt_records: tuple[dict[str, str], ...] | list[dict[str, str]] = DEFAULT_PROMPT_RECORDS,
+    train_prompt_augmentations: int = 8,
     target_words: int = 72,
     stride_words: int = 48,
 ) -> list[dict[str, object]]:
@@ -397,6 +437,24 @@ def build_corpus_records(
             "prompt": prompt_record["prompt"],
             "expected": prompt_record["expected"],
         })
+    for aug_record in augmented_train_prompt_records(
+        prompt_records,
+        augmentations_per_train_prompt=train_prompt_augmentations,
+    ):
+        records.append(
+            {
+                "id": (
+                    f"qa-aug-{int(aug_record['base_prompt_idx']):04d}-"
+                    f"{int(aug_record['augmentation_idx']):02d}-"
+                    f"{_slug(str(aug_record['category']))}"
+                ),
+                "split": "train",
+                "category": aug_record["category"],
+                "prompt": aug_record["prompt"],
+                "expected": aug_record["expected"],
+                "base_prompt_idx": aug_record["base_prompt_idx"],
+            }
+        )
     return records
 
 
@@ -429,6 +487,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--min-records", type=int, default=120)
     parser.add_argument("--target-words", type=int, default=72)
     parser.add_argument("--stride-words", type=int, default=48)
+    parser.add_argument("--train-prompt-augmentations", type=int, default=8)
     return parser
 
 
@@ -442,6 +501,7 @@ def main() -> None:
         read_default_source_texts(root),
         target_words=args.target_words,
         stride_words=args.stride_words,
+        train_prompt_augmentations=args.train_prompt_augmentations,
     )
     assert_min_records(records, minimum=args.min_records)
     write_jsonl(records, out_path)
