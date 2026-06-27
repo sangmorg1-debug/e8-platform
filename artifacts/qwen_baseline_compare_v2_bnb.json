@@ -1,0 +1,286 @@
+{
+  "mode": "qwen-baseline-compare",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "corpus_jsonl": "benchmarks\\qwen_eval_corpus_v2.jsonl",
+  "eval_split": "validation",
+  "generation_split": "test",
+  "generation_records": 4,
+  "max_new_tokens": 32,
+  "results": [
+    {
+      "name": "full-bfloat16",
+      "status": "ok",
+      "loss": {
+        "loss": 5.815496802330017,
+        "perplexity": 335.4580383300781,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 4,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.1805253623188406,
+        "avg_expected_token_recall": 0.23026315789473684,
+        "records": [
+          {
+            "id": "qa-0004-validation",
+            "category": "validation",
+            "prompt": "Why should longer Project N training use held-out validation?",
+            "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+            "generated": "What are the benefits of using held-out validation in training? What are the potential risks of using held-out validation in training? What are the pros and cons of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.25,
+              "expected_token_recall": 0.3333333333333333,
+              "generated_tokens": 30,
+              "expected_tokens": 18,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0009-architecture",
+            "category": "architecture",
+            "prompt": "Why did Project N stop trying full ternary everything for now?",
+            "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+            "generated": "What is the significance of the name \"Project N\" and its relation to the original project? What is the purpose of the name \"Project N\" in the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13333333333333333,
+              "expected_token_recall": 0.16666666666666666,
+              "generated_tokens": 27,
+              "expected_tokens": 17,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0014-kernels",
+            "category": "kernels",
+            "prompt": "What packed inference bug was fixed during the hybrid proof?",
+            "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+            "generated": "- Quora\nThis is a question about a specific bug that was fixed during the hybrid proof. The question is asking about the packed inference bug, which is",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13043478260869565,
+              "expected_token_recall": 0.15789473684210525,
+              "generated_tokens": 27,
+              "expected_tokens": 19,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0019-objective",
+            "category": "objective",
+            "prompt": "What does answer-only QA-SFT mask out?",
+            "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+            "generated": "Answer only QA-SFT is a type of QA system that only outputs a single answer, and it is not designed to handle multiple answers. This means that when",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.20833333333333334,
+              "expected_token_recall": 0.2631578947368421,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 5
+            }
+          }
+        ]
+      },
+      "load_seconds": 3.785449500006507,
+      "peak_allocated_mb": 1273.14599609375,
+      "peak_reserved_mb": 1310.0,
+      "memory": {
+        "allocated_mb": 1145.0185546875,
+        "reserved_mb": 1310.0,
+        "peak_allocated_mb": 1273.14599609375,
+        "peak_reserved_mb": 1310.0
+      }
+    },
+    {
+      "name": "bitsandbytes-8bit",
+      "status": "ok",
+      "loss": {
+        "loss": 5.835944175720215,
+        "perplexity": 342.3878479003906,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 4,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.2013085877274129,
+        "avg_expected_token_recall": 0.2595029239766082,
+        "records": [
+          {
+            "id": "qa-0004-validation",
+            "category": "validation",
+            "prompt": "Why should longer Project N training use held-out validation?",
+            "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+            "generated": "What are the benefits of using held-out validation in training? What are the potential risks of using held-out validation in training? What are the pros and cons of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.25,
+              "expected_token_recall": 0.3333333333333333,
+              "generated_tokens": 30,
+              "expected_tokens": 18,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0009-architecture",
+            "category": "architecture",
+            "prompt": "Why did Project N stop trying full ternary everything for now?",
+            "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+            "generated": "What is the reason behind this decision?\n\nAs a project manager, I need to know why Project N stopped trying full ternary everything for now. What is the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.30434782608695654,
+              "expected_token_recall": 0.3888888888888889,
+              "generated_tokens": 28,
+              "expected_tokens": 17,
+              "overlap_tokens": 7
+            }
+          },
+          {
+            "id": "qa-0014-kernels",
+            "category": "kernels",
+            "prompt": "What packed inference bug was fixed during the hybrid proof?",
+            "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+            "generated": "- Quora\nThis is a question about a specific bug that was fixed during the hybrid proof. The question is asking about the specific bug that was fixed during",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0425531914893617,
+              "expected_token_recall": 0.05263157894736842,
+              "generated_tokens": 28,
+              "expected_tokens": 19,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0019-objective",
+            "category": "objective",
+            "prompt": "What does answer-only QA-SFT mask out?",
+            "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+            "generated": "Answer only QA-SFT is a type of QA system that only outputs one answer at a time. It is designed to be more efficient and less error-prone",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.20833333333333334,
+              "expected_token_recall": 0.2631578947368421,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 5
+            }
+          }
+        ]
+      },
+      "load_seconds": 3.841531699988991,
+      "peak_allocated_mb": 1204.33349609375,
+      "peak_reserved_mb": 1250.0,
+      "memory": {
+        "allocated_mb": 759.3505859375,
+        "reserved_mb": 1250.0,
+        "peak_allocated_mb": 1204.33349609375,
+        "peak_reserved_mb": 1250.0
+      }
+    },
+    {
+      "name": "bitsandbytes-4bit-nf4",
+      "status": "ok",
+      "loss": {
+        "loss": 5.9023356437683105,
+        "perplexity": 365.89105224609375,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 4,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.1678985907709312,
+        "avg_expected_token_recall": 0.2185672514619883,
+        "records": [
+          {
+            "id": "qa-0004-validation",
+            "category": "validation",
+            "prompt": "Why should longer Project N training use held-out validation?",
+            "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+            "generated": "What are the benefits of using a held-out validation set in training a machine learning model? What are the pros and cons of using a held-out validation set in",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2857142857142857,
+              "expected_token_recall": 0.3888888888888889,
+              "generated_tokens": 31,
+              "expected_tokens": 18,
+              "overlap_tokens": 7
+            }
+          },
+          {
+            "id": "qa-0009-architecture",
+            "category": "architecture",
+            "prompt": "Why did Project N stop trying full ternary everything for now?",
+            "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+            "generated": "What are the reasons for this decision?\n\nAs a project, we have been working on a project that is based on the concept of using ternary numbers in a",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1702127659574468,
+              "expected_token_recall": 0.2222222222222222,
+              "generated_tokens": 29,
+              "expected_tokens": 17,
+              "overlap_tokens": 4
+            }
+          },
+          {
+            "id": "qa-0014-kernels",
+            "category": "kernels",
+            "prompt": "What packed inference bug was fixed during the hybrid proof?",
+            "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+            "generated": "The answer is \"the first\" and \"the second\" are the two main reasons. The first is the first reason, the second is the second reason.",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.04545454545454545,
+              "expected_token_recall": 0.05263157894736842,
+              "generated_tokens": 25,
+              "expected_tokens": 19,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0019-objective",
+            "category": "objective",
+            "prompt": "What does answer-only QA-SFT mask out?",
+            "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+            "generated": "How does it work?\n\nAs a language model, I can answer questions based on the information provided. However, I cannot answer questions that are not related to the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1702127659574468,
+              "expected_token_recall": 0.21052631578947367,
+              "generated_tokens": 28,
+              "expected_tokens": 19,
+              "overlap_tokens": 4
+            }
+          }
+        ]
+      },
+      "load_seconds": 2.0607970999990357,
+      "peak_allocated_mb": 967.22900390625,
+      "peak_reserved_mb": 1070.0,
+      "memory": {
+        "allocated_mb": 522.1015625,
+        "reserved_mb": 1070.0,
+        "peak_allocated_mb": 967.22900390625,
+        "peak_reserved_mb": 1070.0
+      }
+    }
+  ],
+  "summary": {
+    "successful": 3,
+    "failed": 0,
+    "best_generation": {
+      "name": "bitsandbytes-8bit",
+      "score": 0.46081151170402107
+    },
+    "lowest_peak_mb": {
+      "name": "bitsandbytes-4bit-nf4",
+      "peak_allocated_mb": 967.22900390625
+    }
+  }
+}
