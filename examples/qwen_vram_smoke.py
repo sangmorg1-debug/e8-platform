@@ -51,9 +51,10 @@ SUPPORTED_SCHEDULES = (
 )
 SUPPORTED_SCALING_MODES = ("mean", "median", "row-mean", "row-median")
 SUPPORTED_DISTILL_TEACHER_MODES = ("online", "cached-lambda0")
+SUPPORTED_DISTILL_TOKEN_MODES = ("all", "context", "supervised")
 VALID_CORPUS_SPLITS = ("train", "validation", "test")
 CHECKPOINT_SELECTION_MODES = ("auto", "recovery", "generation")
-TRAIN_OBJECTIVES = ("lm", "qa-sft")
+TRAIN_OBJECTIVES = ("lm", "qa-sft", "mixed-lm-qa-sft")
 ATTENTION_TARGETS = ("k_proj", "o_proj", "q_proj", "v_proj")
 MLP_TARGETS = ("down_proj", "gate_proj", "up_proj")
 TARGET_FAMILIES = {
@@ -283,6 +284,35 @@ def build_text_batches(tokenizer, texts: list[str], seq_len: int, max_batches: i
     return torch.tensor(token_ids[:target_tokens], dtype=torch.long, device=device).view(max_batches, seq_len)
 
 
+def build_cycled_text_batches(tokenizer, texts: list[str], seq_len: int, max_batches: int, device: torch.device) -> torch.Tensor:
+    if seq_len < 1:
+        raise ValueError("seq_len must be >= 1.")
+    if max_batches < 1:
+        raise ValueError("max_batches must be >= 1.")
+
+    token_ids: list[int] = []
+    for text in texts:
+        encoded = tokenizer(text, add_special_tokens=False)
+        token_ids.extend(int(token_id) for token_id in encoded["input_ids"])
+    if not token_ids:
+        raise ValueError("Mixed LM training requires at least one tokenized text token.")
+
+    target_tokens = seq_len * max_batches
+    repeated = list(token_ids)
+    while len(repeated) < target_tokens:
+        repeated.extend(token_ids)
+    return torch.tensor(repeated[:target_tokens], dtype=torch.long, device=device).view(max_batches, seq_len)
+
+
+def build_lm_training_batches(tokenizer, texts: list[str], seq_len: int, max_batches: int, device: torch.device) -> dict[str, torch.Tensor]:
+    input_ids = build_cycled_text_batches(tokenizer, texts, seq_len, max_batches, device)
+    return {
+        "input_ids": input_ids,
+        "labels": input_ids.clone(),
+        "distill_context_mask": torch.ones_like(input_ids, dtype=torch.bool),
+    }
+
+
 def qa_sft_text(prompt: str, expected: str) -> tuple[str, str]:
     prefix = f"Question: {prompt.strip()}\nAnswer: "
     return prefix, f"{prefix}{expected.strip()}"
@@ -311,6 +341,7 @@ def build_qa_sft_batches(
 
     input_rows: list[list[int]] = []
     label_rows: list[list[int]] = []
+    context_mask_rows: list[list[bool]] = []
     record_idx = 0
     attempts = 0
     max_attempts = max_batches * max(4, len(records) * 2)
@@ -327,15 +358,19 @@ def build_qa_sft_batches(
         input_ids = full_ids[:seq_len]
         labels = list(input_ids)
         prompt_tokens = min(len(prefix_ids), len(labels))
+        context_mask = [False] * len(input_ids)
         for label_idx in range(prompt_tokens):
             labels[label_idx] = -100
+            context_mask[label_idx] = True
         if all(label == -100 for label in labels):
             continue
         while len(input_ids) < seq_len:
             input_ids.append(int(pad_token_id))
             labels.append(-100)
+            context_mask.append(False)
         input_rows.append(input_ids)
         label_rows.append(labels)
+        context_mask_rows.append(context_mask)
 
     if len(input_rows) < max_batches:
         raise ValueError(
@@ -346,7 +381,45 @@ def build_qa_sft_batches(
     return {
         "input_ids": torch.tensor(input_rows, dtype=torch.long, device=device),
         "labels": torch.tensor(label_rows, dtype=torch.long, device=device),
+        "distill_context_mask": torch.tensor(context_mask_rows, dtype=torch.bool, device=device),
     }
+
+
+def build_mixed_lm_qa_sft_batches(
+    tokenizer,
+    texts: list[str],
+    records: list[dict[str, object]],
+    seq_len: int,
+    max_batches: int,
+    qa_ratio: float,
+    device: torch.device,
+) -> dict[str, torch.Tensor]:
+    if not 0.0 < qa_ratio < 1.0:
+        raise ValueError("qa_ratio must be greater than 0 and less than 1 for mixed-lm-qa-sft.")
+    if max_batches < 2:
+        raise ValueError("mixed-lm-qa-sft requires at least two training batches.")
+
+    qa_batches = max(1, min(max_batches - 1, math.ceil(max_batches * qa_ratio)))
+    lm_batches = max_batches - qa_batches
+    qa_pool = build_qa_sft_batches(tokenizer, records, seq_len, qa_batches, device)
+    lm_pool = build_lm_training_batches(tokenizer, texts, seq_len, lm_batches, device)
+
+    rows: dict[str, list[torch.Tensor]] = {"input_ids": [], "labels": [], "distill_context_mask": []}
+    qa_used = 0
+    lm_used = 0
+    for slot in range(max_batches):
+        target_qa_seen = min(qa_batches, math.ceil((slot + 1) * qa_ratio))
+        use_qa = qa_used < target_qa_seen or lm_used >= lm_batches
+        pool = qa_pool if use_qa else lm_pool
+        row_idx = qa_used if use_qa else lm_used
+        for key in rows:
+            rows[key].append(pool[key][row_idx])
+        if use_qa:
+            qa_used += 1
+        else:
+            lm_used += 1
+
+    return {key: torch.stack(value, dim=0) for key, value in rows.items()}
 
 
 def build_strided_text_batches(
@@ -445,9 +518,10 @@ def training_pool_input_ids(batch_pool) -> torch.Tensor:
     return batch_pool
 
 
-def select_cyclic_training_batch(batch_pool, step: int, batch_size: int) -> tuple[torch.Tensor, torch.Tensor, list[int]]:
+def select_training_batch_payload(batch_pool, step: int, batch_size: int) -> dict[str, object]:
     input_pool = training_pool_input_ids(batch_pool)
     input_ids, indices = select_cyclic_batch(input_pool, step, batch_size)
+    payload: dict[str, object] = {"input_ids": input_ids, "indices": indices}
     if isinstance(batch_pool, dict):
         labels_pool = batch_pool.get("labels")
         if labels_pool is None:
@@ -455,9 +529,21 @@ def select_cyclic_training_batch(batch_pool, step: int, batch_size: int) -> tupl
         else:
             index_tensor = torch.tensor(indices, dtype=torch.long, device=labels_pool.device)
             labels = labels_pool.index_select(0, index_tensor)
+        for key, value in batch_pool.items():
+            if key in {"input_ids", "labels"} or not torch.is_tensor(value):
+                continue
+            if value.shape[:1] == input_pool.shape[:1]:
+                index_tensor = torch.tensor(indices, dtype=torch.long, device=value.device)
+                payload[key] = value.index_select(0, index_tensor)
     else:
         labels = input_ids
-    return input_ids, labels, indices
+    payload["labels"] = labels
+    return payload
+
+
+def select_cyclic_training_batch(batch_pool, step: int, batch_size: int) -> tuple[torch.Tensor, torch.Tensor, list[int]]:
+    payload = select_training_batch_payload(batch_pool, step, batch_size)
+    return payload["input_ids"], payload["labels"], payload["indices"]
 
 
 @torch.no_grad()
@@ -653,13 +739,42 @@ def evaluate_lambda_curve(
     return curve
 
 
-def distillation_loss(student_logits: torch.Tensor, teacher_logits: torch.Tensor, *, temperature: float) -> torch.Tensor:
+def distillation_loss(
+    student_logits: torch.Tensor,
+    teacher_logits: torch.Tensor,
+    *,
+    temperature: float,
+    token_mask: torch.Tensor | None = None,
+) -> torch.Tensor:
     if temperature <= 0:
         raise ValueError("distillation temperature must be positive.")
     student_log_probs = F.log_softmax(student_logits / temperature, dim=-1)
     teacher_probs = F.softmax(teacher_logits.detach() / temperature, dim=-1)
     per_token_kl = F.kl_div(student_log_probs, teacher_probs, reduction="none").sum(dim=-1)
+    if token_mask is not None:
+        token_mask = token_mask.to(device=per_token_kl.device, dtype=torch.bool)
+        if token_mask.shape != per_token_kl.shape:
+            raise ValueError(f"token_mask shape {tuple(token_mask.shape)} does not match KL shape {tuple(per_token_kl.shape)}.")
+        if not token_mask.any():
+            return per_token_kl.new_zeros(())
+        per_token_kl = per_token_kl.masked_select(token_mask)
     return per_token_kl.mean() * (temperature**2)
+
+
+def distillation_token_mask(payload: dict[str, object], mode: str) -> torch.Tensor | None:
+    if mode == "all":
+        return None
+    if mode == "context":
+        mask = payload.get("distill_context_mask")
+        if torch.is_tensor(mask):
+            return mask
+        return torch.ones_like(payload["input_ids"], dtype=torch.bool)
+    if mode == "supervised":
+        labels = payload["labels"]
+        if not torch.is_tensor(labels):
+            raise ValueError("Training payload labels must be a tensor.")
+        return labels != -100
+    raise ValueError(f"Unsupported distill_token_mode {mode!r}.")
 
 
 def build_lambda0_teacher_cache(model: nn.Module, batch_pool: torch.Tensor) -> torch.Tensor:
@@ -788,6 +903,7 @@ def run_tiny_training_steps(
     distill_weight: float = 0.0,
     distill_temperature: float = 2.0,
     distill_teacher_mode: str = "online",
+    distill_token_mode: str = "all",
     eval_generation_fn=None,
     checkpoint_selection: str = "recovery",
     train_objective: str = "lm",
@@ -806,6 +922,8 @@ def run_tiny_training_steps(
         raise ValueError("distill_temperature must be positive.")
     if distill_teacher_mode not in SUPPORTED_DISTILL_TEACHER_MODES:
         raise ValueError(f"Unsupported distill_teacher_mode {distill_teacher_mode!r}.")
+    if distill_token_mode not in SUPPORTED_DISTILL_TOKEN_MODES:
+        raise ValueError(f"Unsupported distill_token_mode {distill_token_mode!r}.")
 
     teacher_cache = None
     if distill_weight > 0 and distill_teacher_mode == "cached-lambda0":
@@ -828,7 +946,10 @@ def run_tiny_training_steps(
                 setup.optimizer.set_active_block(block_idx)
 
             lam = lambda_schedule(step, steps, lambda_start, lambda_end, schedule)
-            input_ids, labels, batch_indices = select_cyclic_training_batch(batch_pool, step, batch_size)
+            payload = select_training_batch_payload(batch_pool, step, batch_size)
+            input_ids = payload["input_ids"]
+            labels = payload["labels"]
+            batch_indices = payload["indices"]
 
             teacher_logits = None
             if distill_weight > 0:
@@ -845,7 +966,12 @@ def run_tiny_training_steps(
             out = model(input_ids=input_ids, labels=labels)
             task_loss = out.loss
             distill = (
-                distillation_loss(out.logits, teacher_logits, temperature=distill_temperature)
+                distillation_loss(
+                    out.logits,
+                    teacher_logits,
+                    temperature=distill_temperature,
+                    token_mask=distillation_token_mask(payload, distill_token_mode),
+                )
                 if teacher_logits is not None
                 else out.loss.new_zeros(())
             )
@@ -910,6 +1036,7 @@ def run_tiny_training_steps(
         "distill_weight": distill_weight,
         "distill_temperature": distill_temperature,
         "distill_teacher_mode": distill_teacher_mode,
+        "distill_token_mode": distill_token_mode,
         "cached_teacher_rows": int(teacher_cache.shape[0]) if teacher_cache is not None else 0,
         "eval_checkpoints": eval_checkpoints,
         "best_eval_checkpoint": best_eval_checkpoint,
@@ -990,6 +1117,7 @@ def summarize_quality_report(report: dict[str, object], recipe: dict[str, object
         "distill_weight": report.get("distill_weight"),
         "distill_temperature": report.get("distill_temperature"),
         "distill_teacher_mode": report.get("distill_teacher_mode"),
+        "distill_token_mode": report.get("distill_token_mode"),
         "lambda_1_loss": quality_at_one["loss"] if "loss" in quality_at_one else report["trained_lambda_end"]["loss"],
         "recovery_at_lambda_1": recovery,
         "peak_allocated_mb": peak_mb,
@@ -1121,6 +1249,7 @@ def run_train_smoke(args) -> dict[str, object]:
         distill_weight=args.distill_weight,
         distill_temperature=args.distill_temperature,
         distill_teacher_mode=args.distill_teacher_mode,
+        distill_token_mode=args.distill_token_mode,
     )
     after_training = cuda_memory_snapshot(device)
 
@@ -1141,6 +1270,7 @@ def run_train_smoke(args) -> dict[str, object]:
         "distill_weight": args.distill_weight,
         "distill_temperature": args.distill_temperature,
         "distill_teacher_mode": args.distill_teacher_mode,
+        "distill_token_mode": args.distill_token_mode,
         "lambda_start": args.lambda_start,
         "lambda_end": args.lambda_end,
         "budget_mb": args.budget_mb,
@@ -1183,12 +1313,22 @@ def run_quality_smoke(args) -> dict[str, object]:
                 args.train_batches,
                 device,
             )
+        elif args.train_objective == "mixed-lm-qa-sft":
+            train_batches = build_mixed_lm_qa_sft_batches(
+                tokenizer,
+                train_texts,
+                corpus_prompt_records(corpus_rows, args.train_split),
+                args.seq_len,
+                args.train_batches,
+                args.mixed_qa_ratio,
+                device,
+            )
         else:
             train_batches = build_text_batches(tokenizer, train_texts, args.seq_len, args.train_batches, device)
         eval_batches = build_text_batches(tokenizer, eval_texts, args.seq_len, args.eval_batches, device)
     else:
-        if args.train_objective == "qa-sft":
-            raise ValueError("--train-objective qa-sft requires --corpus-jsonl.")
+        if args.train_objective != "lm":
+            raise ValueError(f"--train-objective {args.train_objective} requires --corpus-jsonl.")
         texts = load_quality_texts(args.quality_text)
         if args.quality_split == "interleaved":
             train_batches = build_strided_text_batches(
@@ -1278,6 +1418,7 @@ def run_quality_smoke(args) -> dict[str, object]:
         distill_weight=args.distill_weight,
         distill_temperature=args.distill_temperature,
         distill_teacher_mode=args.distill_teacher_mode,
+        distill_token_mode=args.distill_token_mode,
         eval_generation_fn=eval_generation_fn,
         checkpoint_selection=args.checkpoint_selection,
         train_objective=args.train_objective,
@@ -1318,6 +1459,7 @@ def run_quality_smoke(args) -> dict[str, object]:
         "target_family": args.target_family,
         "target_modules": list(target_modules),
         "train_objective": args.train_objective,
+        "mixed_qa_ratio": args.mixed_qa_ratio if args.train_objective == "mixed-lm-qa-sft" else None,
         "quality_split": args.quality_split,
         "corpus_jsonl": args.corpus_jsonl,
         "train_split": args.train_split,
@@ -1336,6 +1478,7 @@ def run_quality_smoke(args) -> dict[str, object]:
         "distill_weight": args.distill_weight,
         "distill_temperature": args.distill_temperature,
         "distill_teacher_mode": args.distill_teacher_mode,
+        "distill_token_mode": args.distill_token_mode,
         "lambda_start": args.lambda_start,
         "lambda_end": args.lambda_end,
         "budget_mb": args.budget_mb,
@@ -1417,7 +1560,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--distill-weight", type=float, default=0.0)
     parser.add_argument("--distill-temperature", type=float, default=2.0)
     parser.add_argument("--distill-teacher-mode", choices=SUPPORTED_DISTILL_TEACHER_MODES, default="online")
+    parser.add_argument("--distill-token-mode", choices=SUPPORTED_DISTILL_TOKEN_MODES, default="all")
     parser.add_argument("--train-objective", choices=TRAIN_OBJECTIVES, default="lm")
+    parser.add_argument("--mixed-qa-ratio", type=float, default=0.5)
     parser.add_argument("--schedule", choices=SUPPORTED_SCHEDULES, default="linear")
     parser.add_argument("--scaling-mode", choices=SUPPORTED_SCALING_MODES, default="mean")
     parser.add_argument("--target-family", choices=tuple(TARGET_FAMILIES), default="all")

@@ -114,6 +114,221 @@ DEFAULT_PROMPT_RECORDS = (
         "prompt": "What should happen before longer training is trusted?",
         "expected": "Longer training should only run with explicit held-out validation, eval checkpoint selection, and best-checkpoint restore.",
     },
+    {
+        "category": "objective",
+        "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+        "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+    },
+    {
+        "category": "objective",
+        "prompt": "What does answer-only QA-SFT mask out?",
+        "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+    },
+    {
+        "category": "objective",
+        "prompt": "Why can cached teacher distillation conflict with answer learning?",
+        "expected": "Teacher KL can preserve the lambda 0 continuation distribution even when the supervised answer target wants a different completion.",
+    },
+    {
+        "category": "objective",
+        "prompt": "What is the purpose of context-only distillation?",
+        "expected": "Context-only distillation keeps prompt behavior close to the continuous teacher while leaving answer tokens free for supervised learning.",
+    },
+    {
+        "category": "objective",
+        "prompt": "What mixed objective is being tested after QA-SFT?",
+        "expected": "The mixed objective alternates document language-model batches with answer-supervised QA batches.",
+    },
+    {
+        "category": "objective",
+        "prompt": "Why keep document LM batches in the mixed objective?",
+        "expected": "Document LM batches help preserve general next-token behavior while QA batches teach prompt-answer completion.",
+    },
+    {
+        "category": "objective",
+        "prompt": "What held-out metric is the current optimization target?",
+        "expected": "The current target is held-out generation quality, measured with exact substring, token-overlap F1, and expected-token recall.",
+    },
+    {
+        "category": "objective",
+        "prompt": "What result would justify a longer Project N training run?",
+        "expected": "A longer run is justified only after validation generation quality improves, not merely after training loss drops.",
+    },
+    {
+        "category": "data",
+        "prompt": "Why add more train QA rows to the corpus?",
+        "expected": "More train QA rows give the supervised objective enough answer examples to test whether generation can recover without using held-out prompts.",
+    },
+    {
+        "category": "data",
+        "prompt": "Which prompt splits must stay held out from training?",
+        "expected": "Validation prompts are used for checkpoint selection and test prompts are reserved for final generation quality checks.",
+    },
+    {
+        "category": "data",
+        "prompt": "Why should Project N avoid training on test prompts?",
+        "expected": "Training on test prompts would leak the final generation gate and make the quality result untrustworthy.",
+    },
+    {
+        "category": "data",
+        "prompt": "What kind of corpus is qwen_eval_corpus_v1?",
+        "expected": "It is a deterministic local engineering corpus built from Project N documents and curated prompt-answer rows.",
+    },
+    {
+        "category": "data",
+        "prompt": "Why is qwen_eval_corpus_v1 not a public benchmark?",
+        "expected": "It is project-specific and small, so it is useful for engineering gates but not enough to claim broad model quality.",
+    },
+    {
+        "category": "generation",
+        "prompt": "What failure mode appeared in held-out Qwen generation?",
+        "expected": "The compressed model often collapsed into repeated punctuation, repeated the tokens the or 1, or produced otherwise unusable completions.",
+    },
+    {
+        "category": "generation",
+        "prompt": "Why is exact substring rate not enough by itself?",
+        "expected": "Exact substring is strict, so token-overlap F1 and expected-token recall also measure partial answer recovery.",
+    },
+    {
+        "category": "generation",
+        "prompt": "What does expected-token recall measure?",
+        "expected": "Expected-token recall measures how much of the reference answer's token set appears in the generated answer.",
+    },
+    {
+        "category": "generation",
+        "prompt": "What does token-overlap F1 measure?",
+        "expected": "Token-overlap F1 balances generated-token precision and expected-token recall using lexical token overlap.",
+    },
+    {
+        "category": "generation",
+        "prompt": "Why optimize against generation quality instead of only validation loss?",
+        "expected": "Validation loss can recover while generated answers remain useless, so generation quality is the real user-facing gate.",
+    },
+    {
+        "category": "generation",
+        "prompt": "What should happen if generation collapse persists?",
+        "expected": "If generation collapse persists, Project N should change the objective or data before spending time on longer runs.",
+    },
+    {
+        "category": "distillation",
+        "prompt": "What is online lambda-zero distillation?",
+        "expected": "Online lambda-zero distillation temporarily evaluates the same model at lambda 0 each step and matches the lambda 1 logits to it.",
+    },
+    {
+        "category": "distillation",
+        "prompt": "What is cached lambda-zero distillation?",
+        "expected": "Cached lambda-zero distillation records lambda 0 teacher logits before training and reuses them during lambda 1 recovery.",
+    },
+    {
+        "category": "distillation",
+        "prompt": "Why did Project N prefer cached lambda-zero distillation for the hybrid baseline?",
+        "expected": "Cached lambda-zero distillation was faster, stable, and recovered the attention_gate hybrid better than the earlier broad target attempts.",
+    },
+    {
+        "category": "distillation",
+        "prompt": "What distillation weight was the attention_gate baseline using?",
+        "expected": "The attention_gate baseline used cached lambda-zero teacher distillation with weight 2.",
+    },
+    {
+        "category": "distillation",
+        "prompt": "What does reducing distillation weight test?",
+        "expected": "Reducing distillation weight tests whether teacher matching is overpowering the supervised answer objective.",
+    },
+    {
+        "category": "architecture",
+        "prompt": "What modules are compressed in the attention_gate target family?",
+        "expected": "The attention_gate target family compresses q_proj, k_proj, v_proj, o_proj, and gate_proj.",
+    },
+    {
+        "category": "architecture",
+        "prompt": "Which modules are left full precision in the attention_gate baseline?",
+        "expected": "The baseline leaves up_proj, down_proj, embeddings, normalization layers, and lm_head full precision.",
+    },
+    {
+        "category": "architecture",
+        "prompt": "Why leave up_proj and down_proj full precision for now?",
+        "expected": "Prior ablations showed MLP compression was the hardest part, and leaving up_proj and down_proj full precision preserved more quality.",
+    },
+    {
+        "category": "architecture",
+        "prompt": "What did full ternary everything show?",
+        "expected": "Full ternary everything showed too much quality loss for the current recovery recipe, so it is not the active baseline.",
+    },
+    {
+        "category": "architecture",
+        "prompt": "What is the current practical compression strategy?",
+        "expected": "The practical strategy is hybrid compression: compress selected projection families and leave the most damaging parts full precision.",
+    },
+    {
+        "category": "packing",
+        "prompt": "Why prove projection-only pack and reload before adding E8 embeddings?",
+        "expected": "Projection-only pack and reload isolates BitLinear serialization so embedding compression damage can be measured separately.",
+    },
+    {
+        "category": "packing",
+        "prompt": "What does pack/reload loss equivalence prove?",
+        "expected": "It proves the saved packed artifact reloads with nearly the same measured loss as the in-memory compressed model.",
+    },
+    {
+        "category": "packing",
+        "prompt": "What does a small pack/reload loss delta mean?",
+        "expected": "A small pack/reload loss delta means serialization and packed inference are not introducing a major extra regression.",
+    },
+    {
+        "category": "e8",
+        "prompt": "Why test E8 embedding compression separately?",
+        "expected": "E8 embedding compression should be measured separately so its added loss can be distinguished from projection compression loss.",
+    },
+    {
+        "category": "e8",
+        "prompt": "What did the first E8 embedding proof measure?",
+        "expected": "The first E8 proof measured the validation loss delta of projection plus E8 embeddings against projection-only packing.",
+    },
+    {
+        "category": "vram",
+        "prompt": "Why is the 6144 MB VRAM budget important?",
+        "expected": "The 6144 MB budget represents a 6GB consumer GPU target, which is the practical constraint for Project N.",
+    },
+    {
+        "category": "vram",
+        "prompt": "Why does block cycling help with VRAM?",
+        "expected": "Block cycling keeps optimizer state for only the active layer block instead of maintaining full optimizer state for all compressed layers.",
+    },
+    {
+        "category": "vram",
+        "prompt": "What does optimizer_state_entries report?",
+        "expected": "optimizer_state_entries reports how many parameter states the block-cycling optimizer is currently holding.",
+    },
+    {
+        "category": "validation",
+        "prompt": "What does best-checkpoint restore do?",
+        "expected": "Best-checkpoint restore saves the best evaluated BitLinear weights during training and restores them before final pack and reload.",
+    },
+    {
+        "category": "validation",
+        "prompt": "Why can generation checkpoint selection disagree with loss checkpoint selection?",
+        "expected": "Generation scoring can prefer a checkpoint with slightly worse loss if its held-out prompt completions are better.",
+    },
+    {
+        "category": "validation",
+        "prompt": "What should be reported when an experiment fails to improve generation?",
+        "expected": "A failed generation experiment should be reported plainly because it narrows the objective and data choices that are worth trying next.",
+    },
+    {
+        "category": "release",
+        "prompt": "Can Project N currently claim real-world model quality?",
+        "expected": "No. It can claim promising compression mechanics under 6GB, but real-world model quality requires much stronger held-out generation results.",
+    },
+    {
+        "category": "release",
+        "prompt": "What has Project N already proven mechanically?",
+        "expected": "Project N has mechanically proven Qwen layer surgery, hybrid BitLinear recovery, block-cycling VRAM control, and packed reload checks under the 6GB target.",
+    },
+    {
+        "category": "release",
+        "prompt": "What remains before claiming efficient real-world use?",
+        "expected": "The project needs usable held-out generation, stronger domain data, longer validated training, and comparison against standard quantization baselines.",
+    },
 )
 
 
@@ -133,9 +348,9 @@ def split_for_index(index: int) -> str:
 
 def prompt_split_for_index(index: int) -> str:
     bucket = index % 5
-    if bucket < 2:
+    if bucket < 3:
         return "train"
-    if bucket == 2:
+    if bucket == 3:
         return "validation"
     return "test"
 

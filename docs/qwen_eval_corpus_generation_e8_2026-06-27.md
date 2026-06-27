@@ -21,14 +21,14 @@ Original E8-gate proof layout:
 | validation | 46 |
 | test | 32 |
 
-The corpus was later regenerated in the QA-SFT objective pass so prompt rows
-could exist in the train split. Current checked-in layout:
+The corpus was later regenerated in the QA-SFT and mixed-objective passes so
+prompt rows could exist in the train split. Current checked-in layout:
 
 | Split | Records |
 | --- | ---: |
-| train | 155 |
-| validation | 44 |
-| test | 26 |
+| train | 184 |
+| validation | 52 |
+| test | 32 |
 
 The corpus is deterministic and local. It is built from Project N docs plus
 curated prompt/expected rows. It is not a public benchmark, but it is large
@@ -40,12 +40,12 @@ held-out prompts:
 
 | Split | Prompt rows |
 | --- | ---: |
-| train | 8 |
-| validation | 4 |
-| test | 6 |
+| train | 37 |
+| validation | 12 |
+| test | 12 |
 
 The measured E8 results below were collected against the original proof layout.
-The QA-SFT objective report records the regenerated corpus results.
+The QA-SFT and mixed-objective reports record the regenerated corpus results.
 
 ## Proof Command
 

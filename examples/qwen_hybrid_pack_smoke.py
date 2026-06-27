@@ -24,10 +24,12 @@ from examples.qwen_vram_smoke import (
     CHECKPOINT_SELECTION_MODES,
     MODEL_NAME,
     SUPPORTED_DISTILL_TEACHER_MODES,
+    SUPPORTED_DISTILL_TOKEN_MODES,
     SUPPORTED_SCALING_MODES,
     SUPPORTED_SCHEDULES,
     TARGET_FAMILIES,
     TRAIN_OBJECTIVES,
+    build_mixed_lm_qa_sft_batches,
     build_qa_sft_batches,
     build_strided_text_batches,
     build_text_batches,
@@ -108,6 +110,16 @@ def run_pack_smoke(args) -> dict[str, object]:
                 args.train_batches,
                 device,
             )
+        elif args.train_objective == "mixed-lm-qa-sft":
+            train_batches = build_mixed_lm_qa_sft_batches(
+                tokenizer,
+                train_texts,
+                corpus_prompt_records(corpus_rows, args.train_split),
+                args.seq_len,
+                args.train_batches,
+                args.mixed_qa_ratio,
+                device,
+            )
         else:
             train_batches = build_text_batches(tokenizer, train_texts, args.seq_len, args.train_batches, device)
         eval_batches = build_text_batches(tokenizer, eval_texts, args.seq_len, args.eval_batches, device)
@@ -120,8 +132,8 @@ def run_pack_smoke(args) -> dict[str, object]:
             raise ValueError("--generation-records requires --corpus-jsonl.")
         if args.checkpoint_generation_records > 0:
             raise ValueError("--checkpoint-generation-records requires --corpus-jsonl.")
-        if args.train_objective == "qa-sft":
-            raise ValueError("--train-objective qa-sft requires --corpus-jsonl.")
+        if args.train_objective != "lm":
+            raise ValueError(f"--train-objective {args.train_objective} requires --corpus-jsonl.")
         texts = load_quality_texts(args.quality_text)
         if args.quality_split == "interleaved":
             train_batches = build_strided_text_batches(
@@ -194,6 +206,7 @@ def run_pack_smoke(args) -> dict[str, object]:
         distill_weight=args.distill_weight,
         distill_temperature=args.distill_temperature,
         distill_teacher_mode=args.distill_teacher_mode,
+        distill_token_mode=args.distill_token_mode,
         eval_generation_fn=eval_generation_fn,
         checkpoint_selection=args.checkpoint_selection,
         train_objective=args.train_objective,
@@ -292,6 +305,7 @@ def run_pack_smoke(args) -> dict[str, object]:
         "target_modules": list(target_modules),
         "scaling_mode": args.scaling_mode,
         "train_objective": args.train_objective,
+        "mixed_qa_ratio": args.mixed_qa_ratio if args.train_objective == "mixed-lm-qa-sft" else None,
         "corpus_jsonl": args.corpus_jsonl,
         "train_split": args.train_split,
         "eval_split": args.eval_split,
@@ -341,6 +355,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--checkpoint-generation-records", type=int, default=0)
     parser.add_argument("--checkpoint-max-new-tokens", type=int, default=32)
     parser.add_argument("--train-objective", choices=TRAIN_OBJECTIVES, default="lm")
+    parser.add_argument("--mixed-qa-ratio", type=float, default=0.5)
     parser.add_argument("--target-family", choices=tuple(TARGET_FAMILIES), default="attention_gate")
     parser.add_argument("--scaling-mode", choices=SUPPORTED_SCALING_MODES, default="mean")
     parser.add_argument("--schedule", choices=SUPPORTED_SCHEDULES, default="full-ternary")
@@ -360,6 +375,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--distill-weight", type=float, default=2.0)
     parser.add_argument("--distill-temperature", type=float, default=2.0)
     parser.add_argument("--distill-teacher-mode", choices=SUPPORTED_DISTILL_TEACHER_MODES, default="cached-lambda0")
+    parser.add_argument("--distill-token-mode", choices=SUPPORTED_DISTILL_TOKEN_MODES, default="all")
     parser.add_argument("--pack-out", default="artifacts/qwen_attention_gate_projection_only_packed.pt")
     parser.add_argument("--quantize-embeddings", action="store_true")
     parser.add_argument("--compare-e8-embeddings", action="store_true")

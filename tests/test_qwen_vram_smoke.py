@@ -306,6 +306,59 @@ def test_build_qa_sft_batches_masks_prompt_and_padding_labels():
     assert batches["labels"].tolist() == [[-100, -100, -100, -100, 5, 6, 99, -100]]
 
 
+def test_build_mixed_lm_qa_sft_batches_interleaves_objectives():
+    from examples.qwen_vram_smoke import build_mixed_lm_qa_sft_batches
+
+    class FakeTokenizer:
+        eos_token_id = 99
+        pad_token_id = 0
+
+        def __call__(self, text, add_special_tokens=False):
+            vocab = {
+                "1": 1,
+                "2": 2,
+                "3": 3,
+                "4": 4,
+                "5": 5,
+                "6": 6,
+                "Question:": 10,
+                "What": 11,
+                "baseline?": 12,
+                "Answer:": 13,
+                "attention_gate": 14,
+            }
+            return {"input_ids": [vocab[token] for token in text.split()]}
+
+    batches = build_mixed_lm_qa_sft_batches(
+        FakeTokenizer(),
+        texts=["1 2 3 4 5 6"],
+        records=[{"prompt": "What baseline?", "expected": "attention_gate"}],
+        seq_len=6,
+        max_batches=4,
+        qa_ratio=0.5,
+        device=torch.device("cpu"),
+    )
+
+    assert batches["input_ids"].tolist() == [
+        [10, 11, 12, 13, 14, 99],
+        [1, 2, 3, 4, 5, 6],
+        [10, 11, 12, 13, 14, 99],
+        [1, 2, 3, 4, 5, 6],
+    ]
+    assert batches["labels"].tolist() == [
+        [-100, -100, -100, -100, 14, 99],
+        [1, 2, 3, 4, 5, 6],
+        [-100, -100, -100, -100, 14, 99],
+        [1, 2, 3, 4, 5, 6],
+    ]
+    assert batches["distill_context_mask"].tolist() == [
+        [True, True, True, True, False, False],
+        [True, True, True, True, True, True],
+        [True, True, True, True, False, False],
+        [True, True, True, True, True, True],
+    ]
+
+
 def test_select_cyclic_training_batch_preserves_supervised_labels():
     from examples.qwen_vram_smoke import select_cyclic_training_batch
 
@@ -319,6 +372,38 @@ def test_select_cyclic_training_batch_preserves_supervised_labels():
     assert input_ids.tolist() == [[5, 6], [1, 2]]
     assert labels.tolist() == [[-100, 6], [-100, 2]]
     assert indices == [2, 0]
+
+
+def test_select_training_batch_payload_preserves_distill_context_mask():
+    from examples.qwen_vram_smoke import select_training_batch_payload
+
+    pool = {
+        "input_ids": torch.tensor([[1, 2], [3, 4], [5, 6]]),
+        "labels": torch.tensor([[-100, 2], [-100, 4], [-100, 6]]),
+        "distill_context_mask": torch.tensor([[True, False], [True, False], [False, True]]),
+    }
+
+    payload = select_training_batch_payload(pool, step=1, batch_size=2)
+
+    assert payload["input_ids"].tolist() == [[5, 6], [1, 2]]
+    assert payload["labels"].tolist() == [[-100, 6], [-100, 2]]
+    assert payload["distill_context_mask"].tolist() == [[False, True], [True, False]]
+    assert payload["indices"] == [2, 0]
+
+
+def test_distillation_loss_respects_token_mask():
+    from examples.qwen_vram_smoke import distillation_loss
+
+    student = torch.tensor([[[3.0, 0.0], [0.0, 3.0]]])
+    teacher = torch.tensor([[[0.0, 3.0], [0.0, 3.0]]])
+    first_token_mask = torch.tensor([[True, False]])
+    second_token_mask = torch.tensor([[False, True]])
+
+    first_loss = distillation_loss(student, teacher, temperature=1.0, token_mask=first_token_mask)
+    second_loss = distillation_loss(student, teacher, temperature=1.0, token_mask=second_token_mask)
+
+    assert first_loss.item() > 2.0
+    assert second_loss.item() < 1e-6
 
 
 def test_load_eval_corpus_reads_jsonl_and_filters_splits(tmp_path):
@@ -447,7 +532,11 @@ def test_parser_accepts_quality_smoke_mode():
         "--checkpoint-max-new-tokens",
         "16",
         "--train-objective",
-        "qa-sft",
+        "mixed-lm-qa-sft",
+        "--mixed-qa-ratio",
+        "0.5",
+        "--distill-token-mode",
+        "context",
     ])
 
     assert args.mode == "quality-smoke"
@@ -461,7 +550,9 @@ def test_parser_accepts_quality_smoke_mode():
     assert args.checkpoint_generation_split == "validation"
     assert args.checkpoint_generation_records == 2
     assert args.checkpoint_max_new_tokens == 16
-    assert args.train_objective == "qa-sft"
+    assert args.train_objective == "mixed-lm-qa-sft"
+    assert args.mixed_qa_ratio == 0.5
+    assert args.distill_token_mode == "context"
 
 
 def test_json_safe_report_replaces_non_finite_floats():
@@ -701,7 +792,11 @@ def test_hybrid_pack_parser_accepts_corpus_generation_and_e8_compare_options():
         "--checkpoint-max-new-tokens",
         "16",
         "--train-objective",
-        "qa-sft",
+        "mixed-lm-qa-sft",
+        "--mixed-qa-ratio",
+        "0.5",
+        "--distill-token-mode",
+        "context",
         "--max-new-tokens",
         "24",
         "--compare-e8-embeddings",
@@ -718,7 +813,9 @@ def test_hybrid_pack_parser_accepts_corpus_generation_and_e8_compare_options():
     assert args.checkpoint_generation_split == "validation"
     assert args.checkpoint_generation_records == 4
     assert args.checkpoint_max_new_tokens == 16
-    assert args.train_objective == "qa-sft"
+    assert args.train_objective == "mixed-lm-qa-sft"
+    assert args.mixed_qa_ratio == 0.5
+    assert args.distill_token_mode == "context"
     assert args.max_new_tokens == 24
     assert args.compare_e8_embeddings is True
     assert args.e8_pack_out == "artifacts/e8.pt"
@@ -850,7 +947,7 @@ def test_validate_heldout_training_args_requires_generation_records_for_long_run
 
 
 def test_eval_corpus_builder_emits_valid_records_across_all_splits():
-    from examples.qwen_eval_corpus import build_corpus_records
+    from examples.qwen_eval_corpus import DEFAULT_PROMPT_RECORDS, build_corpus_records
 
     source_texts = {
         "doc_a.md": " ".join(f"alpha{i}" for i in range(180)),
@@ -858,16 +955,21 @@ def test_eval_corpus_builder_emits_valid_records_across_all_splits():
     }
     prompt_records = [
         {"category": "baseline", "prompt": f"Prompt {i}?", "expected": f"Expected answer {i}"}
-        for i in range(12)
+        for i in range(60)
     ]
 
     records = build_corpus_records(source_texts, prompt_records=prompt_records, target_words=24, stride_words=18)
 
+    assert len(DEFAULT_PROMPT_RECORDS) >= 60
     assert {"train", "validation", "test"} <= {row["split"] for row in records}
     assert any(row.get("prompt") and row.get("expected") for row in records)
-    assert any(row.get("prompt") and row["split"] == "train" for row in records)
-    assert any(row.get("prompt") and row["split"] == "validation" for row in records)
-    assert any(row.get("prompt") and row["split"] == "test" for row in records)
+    prompt_counts = {
+        split: sum(1 for row in records if row.get("prompt") and row["split"] == split)
+        for split in ("train", "validation", "test")
+    }
+    assert prompt_counts["train"] >= 30
+    assert prompt_counts["validation"] >= 10
+    assert prompt_counts["test"] >= 10
     assert all(row["id"] and row["split"] and row["category"] for row in records)
 
 
