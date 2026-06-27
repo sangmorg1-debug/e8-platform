@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from pathlib import Path
+from typing import Union
 
 import torch
 import torch.nn as nn
@@ -176,3 +178,102 @@ def _find_decoder_layers(model: nn.Module):
     if hasattr(model, "transformer") and hasattr(model.transformer, "h"):
         return model.transformer.h
     raise ValueError("Could not find decoder layers at model.model.layers, model.layers, or model.transformer.h.")
+
+
+_ADAPTER_STATE_FORMAT = "lora_adapter_state_v1"
+
+
+def save_adapter_state(
+    model: nn.Module,
+    path: Union[str, Path],
+) -> dict[str, object]:
+    """Persist all ``LowRankAdapter`` weights in *model* to *path*.
+
+    The saved file can be reloaded with :func:`load_adapter_state`.  Adapters
+    are keyed by their fully-qualified module name so load can detect structural
+    mismatches before touching any weights.
+
+    Returns a summary dict with ``adapter_count`` and ``path``.
+    """
+    adapters: list[dict[str, object]] = []
+    for name, module in model.named_modules():
+        if isinstance(module, LowRankAdapter):
+            adapters.append(
+                {
+                    "name": name,
+                    "rank": module.rank,
+                    "alpha": module.alpha,
+                    "lora_a": module.lora_a.weight.detach().cpu().clone(),
+                    "lora_b": module.lora_b.weight.detach().cpu().clone(),
+                }
+            )
+    state = {
+        "format": _ADAPTER_STATE_FORMAT,
+        "adapter_count": len(adapters),
+        "adapters": adapters,
+    }
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(state, path)
+    return {"adapter_count": len(adapters), "path": str(path)}
+
+
+def load_adapter_state(
+    model: nn.Module,
+    path: Union[str, Path],
+) -> dict[str, object]:
+    """Reload adapter weights saved by :func:`save_adapter_state` into *model*.
+
+    Validates format tag, adapter count, and per-adapter rank before copying
+    any weights.  Weights are cast to the device and dtype of the target module.
+
+    Returns a summary dict with ``adapter_count`` and ``path``.
+
+    Raises ``ValueError`` if the file format, adapter count, or any adapter
+    rank does not match the model.
+    """
+    state = torch.load(Path(path), map_location="cpu", weights_only=True)
+    if state.get("format") != _ADAPTER_STATE_FORMAT:
+        raise ValueError(
+            f"Unrecognized adapter state format: {state.get('format')!r}. "
+            f"Expected {_ADAPTER_STATE_FORMAT!r}."
+        )
+    saved: list[dict[str, object]] = state["adapters"]
+    model_adapters = [(name, mod) for name, mod in model.named_modules() if isinstance(mod, LowRankAdapter)]
+    if len(saved) != len(model_adapters):
+        raise ValueError(
+            f"Adapter count mismatch: saved {len(saved)}, model has {len(model_adapters)}."
+        )
+
+    for (model_name, module), entry in zip(model_adapters, saved):
+        saved_name = entry.get("name")
+        if saved_name != model_name:
+            raise ValueError(
+                f"Adapter name mismatch: saved {saved_name!r}, model has {model_name!r}."
+            )
+        if int(entry["rank"]) != module.rank:
+            raise ValueError(
+                f"Adapter {model_name!r}: saved rank {entry['rank']} != model rank {module.rank}."
+            )
+        for key, target_weight in (
+            ("lora_a", module.lora_a.weight),
+            ("lora_b", module.lora_b.weight),
+        ):
+            saved_weight = entry.get(key)
+            if not torch.is_tensor(saved_weight):
+                raise ValueError(f"Adapter {model_name!r}: saved {key} is not a tensor.")
+            if tuple(saved_weight.shape) != tuple(target_weight.shape):
+                raise ValueError(
+                    f"Adapter {model_name!r}: {key} shape mismatch: "
+                    f"saved {tuple(saved_weight.shape)}, model {tuple(target_weight.shape)}."
+                )
+
+    with torch.no_grad():
+        for (model_name, module), entry in zip(model_adapters, saved):
+            module.lora_a.weight.copy_(
+                entry["lora_a"].to(device=module.lora_a.weight.device, dtype=module.lora_a.weight.dtype)
+            )
+            module.lora_b.weight.copy_(
+                entry["lora_b"].to(device=module.lora_b.weight.device, dtype=module.lora_b.weight.dtype)
+            )
+    return {"adapter_count": len(model_adapters), "path": str(path)}

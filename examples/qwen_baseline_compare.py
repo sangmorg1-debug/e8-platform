@@ -138,20 +138,51 @@ def run_full_precision_baseline(args, tokenizer, device: torch.device, eval_batc
         _empty_cuda_cache(device)
 
 
+def _patch_set_submodule_if_missing() -> None:
+    """Bitsandbytes >= 0.42 calls nn.Module.set_submodule() which was added in
+    PyTorch 2.1.  On older torch builds this attribute is missing and causes an
+    AttributeError before any quantization work is done.  We patch a minimal
+    equivalent so quantization can proceed normally."""
+    import torch.nn as nn
+    if hasattr(nn.Module, "set_submodule"):
+        return  # already present; nothing to do
+
+    def _set_submodule(self, target: str, module: nn.Module) -> None:  # type: ignore[override]
+        parts = target.split(".")
+        parent = self
+        for part in parts[:-1]:
+            parent = getattr(parent, part)
+        setattr(parent, parts[-1], module)
+
+    nn.Module.set_submodule = _set_submodule  # type: ignore[attr-defined]
+
+
 def run_bitsandbytes_8bit_baseline(args, tokenizer, device: torch.device, eval_batches, generation_records) -> dict[str, object]:
     _empty_cuda_cache(device)
     start = time.perf_counter()
     try:
+        _patch_set_submodule_if_missing()
         from transformers import AutoModelForCausalLM, BitsAndBytesConfig
 
         quantization_config = BitsAndBytesConfig(load_in_8bit=True)
-        model = AutoModelForCausalLM.from_pretrained(
-            args.model_name,
+        # Try explicit device assignment first; fall back to device_map="auto".
+        load_kwargs = dict(
             quantization_config=quantization_config,
-            device_map={"": str(device)} if device.type == "cuda" else None,
             low_cpu_mem_usage=True,
             trust_remote_code=True,
         )
+        try:
+            model = AutoModelForCausalLM.from_pretrained(
+                args.model_name,
+                device_map={"": str(device)} if device.type == "cuda" else None,
+                **load_kwargs,
+            )
+        except Exception:
+            model = AutoModelForCausalLM.from_pretrained(
+                args.model_name,
+                device_map="auto" if device.type == "cuda" else None,
+                **load_kwargs,
+            )
         elapsed = time.perf_counter() - start
         try:
             return evaluate_loaded_model(
@@ -171,6 +202,63 @@ def run_bitsandbytes_8bit_baseline(args, tokenizer, device: torch.device, eval_b
     except Exception as exc:
         return {
             "name": "bitsandbytes-8bit",
+            "status": "error",
+            "error": f"{type(exc).__name__}: {exc}",
+            "load_seconds": time.perf_counter() - start,
+        }
+
+
+def run_bitsandbytes_4bit_nf4_baseline(args, tokenizer, device: torch.device, eval_batches, generation_records) -> dict[str, object]:
+    """4-bit NF4 baseline via bitsandbytes.  Uses a completely independent code
+    path from the 8-bit baseline so it is unaffected by the set_submodule issue."""
+    _empty_cuda_cache(device)
+    start = time.perf_counter()
+    try:
+        _patch_set_submodule_if_missing()
+        from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+
+        bnb_config = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_use_double_quant=True,
+        )
+        load_kwargs = dict(
+            quantization_config=bnb_config,
+            low_cpu_mem_usage=True,
+            trust_remote_code=True,
+        )
+        try:
+            model = AutoModelForCausalLM.from_pretrained(
+                args.model_name,
+                device_map={"": str(device)} if device.type == "cuda" else None,
+                **load_kwargs,
+            )
+        except Exception:
+            model = AutoModelForCausalLM.from_pretrained(
+                args.model_name,
+                device_map="auto" if device.type == "cuda" else None,
+                **load_kwargs,
+            )
+        elapsed = time.perf_counter() - start
+        try:
+            return evaluate_loaded_model(
+                name="bitsandbytes-4bit-nf4",
+                model=model,
+                tokenizer=tokenizer,
+                device=device,
+                eval_batches=eval_batches,
+                generation_records=generation_records,
+                generation_records_limit=args.generation_records,
+                max_new_tokens=args.max_new_tokens,
+                elapsed_load_seconds=elapsed,
+            )
+        finally:
+            del model
+            _empty_cuda_cache(device)
+    except Exception as exc:
+        return {
+            "name": "bitsandbytes-4bit-nf4",
             "status": "error",
             "error": f"{type(exc).__name__}: {exc}",
             "load_seconds": time.perf_counter() - start,
@@ -198,6 +286,8 @@ def run_baseline_compare(args) -> dict[str, object]:
     ]
     if args.include_bitsandbytes_8bit:
         results.append(run_bitsandbytes_8bit_baseline(args, tokenizer, device, eval_batches, generation_records))
+    if args.include_bnb_4bit:
+        results.append(run_bitsandbytes_4bit_nf4_baseline(args, tokenizer, device, eval_batches, generation_records))
 
     return {
         "mode": "qwen-baseline-compare",
@@ -226,6 +316,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--generation-records", type=int, default=4)
     parser.add_argument("--max-new-tokens", type=int, default=32)
     parser.add_argument("--include-bitsandbytes-8bit", action="store_true")
+    parser.add_argument("--include-bnb-4bit", action="store_true", dest="include_bnb_4bit",
+                        help="Include bitsandbytes 4-bit NF4 baseline (avoids set_submodule issue).")
     parser.add_argument("--json-out", default=None)
     return parser
 

@@ -22,6 +22,8 @@ from neuro_symbolic import (
     add_low_rank_adapters,
     collect_low_rank_adapter_parameters,
     freeze_non_adapter_parameters,
+    load_adapter_state,
+    save_adapter_state,
     set_bitlinear_lambda,
     swap_linear_to_bitlinear,
 )
@@ -154,6 +156,7 @@ def run_adapter_training_steps(
     distill_token_mode: str,
     eval_generation_fn,
     checkpoint_selection: str,
+    min_generation_score_to_continue: float = 0.0,
 ) -> dict[str, object]:
     if checkpoint_selection not in CHECKPOINT_SELECTION_MODES:
         raise ValueError(f"Unsupported checkpoint_selection {checkpoint_selection!r}.")
@@ -167,6 +170,9 @@ def run_adapter_training_steps(
     eval_checkpoints: list[dict[str, object]] = []
     best_eval_checkpoint = None
     best_snapshot = None
+    stopped_early = False
+    stopped_early_at_step = None
+    stopped_early_reason = None
     start = time.perf_counter()
 
     set_bitlinear_lambda(model, 1.0)
@@ -237,6 +243,17 @@ def run_adapter_training_steps(
                 f"loss={metrics['loss']:.4f} "
                 f"recovery={quality['recovered_zero_shot_regression_fraction']:.4f}"
             )
+            if min_generation_score_to_continue > 0.0 and len(eval_checkpoints) == 1:
+                gate_score = float(checkpoint.get("generation_selection_score", 0.0))
+                if gate_score < min_generation_score_to_continue:
+                    stopped_early = True
+                    stopped_early_at_step = step + 1
+                    stopped_early_reason = (
+                        f"generation_selection_score {gate_score:.4f} "
+                        f"< threshold {min_generation_score_to_continue:.4f}"
+                    )
+                    print(f"  [gate] {stopped_early_reason}; stopping training early.")
+                    break
             model.train()
 
     if best_snapshot is not None:
@@ -249,9 +266,13 @@ def run_adapter_training_steps(
         "distill_temperature": distill_temperature,
         "distill_teacher_mode": distill_teacher_mode,
         "distill_token_mode": distill_token_mode,
+        "min_generation_score_to_continue": min_generation_score_to_continue,
         "cached_teacher_rows": int(teacher_cache.shape[0]) if teacher_cache is not None else 0,
         "eval_checkpoints": eval_checkpoints,
         "best_eval_checkpoint": best_eval_checkpoint,
+        "stopped_early": stopped_early,
+        "stopped_early_at_step": stopped_early_at_step,
+        "stopped_early_reason": stopped_early_reason,
         "elapsed_seconds": time.perf_counter() - start,
         "losses": losses,
         "task_losses": task_losses,
@@ -343,6 +364,7 @@ def run_adapter_smoke(args) -> dict[str, object]:
         distill_token_mode=args.distill_token_mode,
         eval_generation_fn=eval_generation_fn,
         checkpoint_selection=args.checkpoint_selection,
+        min_generation_score_to_continue=args.min_generation_score_to_continue,
     )
 
     set_bitlinear_lambda(model, 1.0)
@@ -357,6 +379,48 @@ def run_adapter_smoke(args) -> dict[str, object]:
             max_records=args.generation_records,
             max_new_tokens=args.max_new_tokens,
         )
+    peak = cuda_memory_snapshot(device)
+
+    # --- optional adapter save/reload proof ---
+    adapter_save_reload_proof = None
+    if args.adapter_save_out:
+        from pathlib import Path as _Path
+        save_path = _Path(args.adapter_save_out)
+        save_result = save_adapter_state(model, save_path)
+        # reload into a fresh copy of the compressed model for verification
+        fresh_model = load_qwen_model(args.model_name, dtype, device)
+        swap_linear_to_bitlinear(
+            fresh_model,
+            target_modules=target_modules,
+            use_checkpoint=args.use_checkpoint,
+            scaling_mode=args.scaling_mode,
+        )
+        set_bitlinear_lambda(fresh_model, 1.0)
+        add_low_rank_adapters(
+            fresh_model,
+            target_modules=target_modules,
+            rank=args.adapter_rank,
+            alpha=args.adapter_alpha,
+        )
+        load_result = load_adapter_state(fresh_model, save_path)
+        set_bitlinear_lambda(fresh_model, 1.0)
+        reload_loss = evaluate_text_loss(fresh_model, eval_batches)
+        reload_delta = abs(reload_loss["loss"] - source_loss["loss"])
+        adapter_save_reload_proof = {
+            "save": save_result,
+            "load": load_result,
+            "source_loss": source_loss["loss"],
+            "reload_loss": reload_loss["loss"],
+            "reload_delta": reload_delta,
+        }
+        print(
+            f"  adapter save/reload proof: "
+            f"source_loss={source_loss['loss']:.4f} "
+            f"reload_loss={reload_loss['loss']:.4f} "
+            f"delta={reload_delta:.6f}"
+        )
+        del fresh_model
+
     peak = cuda_memory_snapshot(device)
     report = {
         "mode": "qwen-adapter-smoke",
@@ -381,6 +445,8 @@ def run_adapter_smoke(args) -> dict[str, object]:
         "source_generation_quality": source_generation,
         "quality": quality_gate_summary(reference["loss"], zero_shot["loss"], source_loss["loss"]),
         "training": training,
+        "adapter_save_reload_proof": adapter_save_reload_proof,
+        "stopped_early": bool(training.get("stopped_early")),
         "source_peak": peak,
     }
     print_report(report)
@@ -421,6 +487,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--distill-teacher-mode", choices=SUPPORTED_DISTILL_TEACHER_MODES, default="cached-lambda0")
     parser.add_argument("--distill-token-mode", choices=SUPPORTED_DISTILL_TOKEN_MODES, default="context")
     parser.add_argument("--json-out", default=None)
+    parser.add_argument(
+        "--adapter-save-out",
+        default=None,
+        help="If set, save the best adapter state to this path and prove save/reload loss equivalence.",
+    )
+    parser.add_argument(
+        "--min-generation-score-to-continue",
+        type=float,
+        default=0.0,
+        dest="min_generation_score_to_continue",
+        help="If > 0, report stopped_early=True when best checkpoint generation score is below this threshold.",
+    )
     return parser
 
 

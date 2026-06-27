@@ -343,6 +343,92 @@ TRAIN_PROMPT_AUGMENTATION_TEMPLATES = (
 )
 
 
+# ---------------------------------------------------------------------------
+# Natural QA records: varied topics, more realistic answers.
+# All records go to train only (no leakage into val/test).
+# ---------------------------------------------------------------------------
+
+NATURAL_QA_RECORDS = (
+    # Science
+    {"category": "science", "prompt": "What does photosynthesis produce?",
+     "expected": "Photosynthesis produces glucose and oxygen using sunlight, water, and carbon dioxide."},
+    {"category": "science", "prompt": "What is the speed of light in a vacuum?",
+     "expected": "The speed of light in a vacuum is approximately 299,792,458 metres per second."},
+    {"category": "science", "prompt": "What is the chemical formula for water?",
+     "expected": "The chemical formula for water is H2O."},
+    {"category": "science", "prompt": "What force keeps planets in orbit around the Sun?",
+     "expected": "Gravity keeps planets in orbit around the Sun."},
+    {"category": "science", "prompt": "What is the powerhouse of the cell?",
+     "expected": "The mitochondrion is the powerhouse of the cell because it produces ATP through cellular respiration."},
+    {"category": "science", "prompt": "What are the three states of matter?",
+     "expected": "The three common states of matter are solid, liquid, and gas."},
+    {"category": "science", "prompt": "What element has the atomic number 1?",
+     "expected": "Hydrogen has atomic number 1, making it the lightest and most abundant element."},
+    # Math
+    {"category": "math", "prompt": "What is 17 multiplied by 6?",
+     "expected": "17 multiplied by 6 equals 102."},
+    {"category": "math", "prompt": "What is the square root of 144?",
+     "expected": "The square root of 144 is 12."},
+    {"category": "math", "prompt": "How many degrees are in a right angle?",
+     "expected": "A right angle has 90 degrees."},
+    {"category": "math", "prompt": "What is the value of pi to two decimal places?",
+     "expected": "Pi is approximately 3.14."},
+    {"category": "math", "prompt": "What is 15 percent of 200?",
+     "expected": "15 percent of 200 is 30."},
+    {"category": "math", "prompt": "What is the formula for the area of a circle?",
+     "expected": "The area of a circle is pi times the radius squared."},
+    # Geography
+    {"category": "geography", "prompt": "What is the capital of France?",
+     "expected": "The capital of France is Paris."},
+    {"category": "geography", "prompt": "What is the largest ocean on Earth?",
+     "expected": "The Pacific Ocean is the largest ocean on Earth."},
+    {"category": "geography", "prompt": "What is the longest river in the world?",
+     "expected": "The Nile River in Africa is generally considered the longest river in the world."},
+    {"category": "geography", "prompt": "On which continent is Brazil located?",
+     "expected": "Brazil is located in South America."},
+    {"category": "geography", "prompt": "What is the capital of Japan?",
+     "expected": "The capital of Japan is Tokyo."},
+    {"category": "geography", "prompt": "What mountain range separates Europe from Asia?",
+     "expected": "The Ural Mountains traditionally mark the boundary separating Europe from Asia."},
+    # History
+    {"category": "history", "prompt": "In what year did the First World War end?",
+     "expected": "The First World War ended in 1918."},
+    {"category": "history", "prompt": "Who was the first person to walk on the Moon?",
+     "expected": "Neil Armstrong was the first person to walk on the Moon, in July 1969."},
+    {"category": "history", "prompt": "What empire built the Colosseum in Rome?",
+     "expected": "The Roman Empire built the Colosseum, completing it around 80 AD."},
+    {"category": "history", "prompt": "Which country launched the first artificial satellite?",
+     "expected": "The Soviet Union launched Sputnik 1, the first artificial satellite, in 1957."},
+    # Language
+    {"category": "language", "prompt": "What is the opposite of the word 'ancient'?",
+     "expected": "The opposite of ancient is modern or new."},
+    {"category": "language", "prompt": "What part of speech is the word 'quickly'?",
+     "expected": "The word quickly is an adverb because it modifies a verb."},
+    {"category": "language", "prompt": "What is a synonym for the word 'happy'?",
+     "expected": "Synonyms for happy include joyful, pleased, content, and cheerful."},
+    # Common knowledge
+    {"category": "common_knowledge", "prompt": "How many days are in a leap year?",
+     "expected": "A leap year has 366 days."},
+    {"category": "common_knowledge", "prompt": "What gas do humans breathe out?",
+     "expected": "Humans breathe out carbon dioxide as a waste product of cellular respiration."},
+    {"category": "common_knowledge", "prompt": "How many sides does a hexagon have?",
+     "expected": "A hexagon has six sides."},
+    {"category": "common_knowledge", "prompt": "What is the boiling point of water at sea level in Celsius?",
+     "expected": "Water boils at 100 degrees Celsius at sea level."},
+)
+
+NATURAL_AUGMENTATION_TEMPLATES = (
+    "Can you answer this: {prompt}",
+    "Quick question: {prompt}",
+    "Please tell me: {prompt}",
+    "Answer briefly: {prompt}",
+    "What is the answer to: {prompt}",
+    "I would like to know: {prompt}",
+    "Help me understand: {prompt}",
+    "Give me the answer: {prompt}",
+)
+
+
 def _slug(text: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return slug or "record"
@@ -394,7 +480,43 @@ def augmented_train_prompt_records(
     return augmented
 
 
+def augmented_natural_qa_records(
+    natural_records: tuple[dict[str, str], ...] | list[dict[str, str]],
+    *,
+    augmentations_per_record: int = 4,
+) -> list[dict[str, object]]:
+    """Produce train-only rows from NATURAL_QA_RECORDS.
+
+    Each record produces a base row plus up to *augmentations_per_record*
+    rows using NATURAL_AUGMENTATION_TEMPLATES.  All rows go to the train
+    split only.
+    """
+    if augmentations_per_record <= 0:
+        return []
+    result: list[dict[str, object]] = []
+    for rec_idx, rec in enumerate(natural_records):
+        result.append({
+            "id": f"nat-{rec_idx:04d}-{_slug(rec['category'])}",
+            "split": "train",
+            "category": rec["category"],
+            "prompt": rec["prompt"],
+            "expected": rec["expected"],
+        })
+        for aug_idx in range(min(augmentations_per_record, len(NATURAL_AUGMENTATION_TEMPLATES))):
+            template = NATURAL_AUGMENTATION_TEMPLATES[aug_idx % len(NATURAL_AUGMENTATION_TEMPLATES)]
+            result.append({
+                "id": f"nat-aug-{rec_idx:04d}-{aug_idx:02d}-{_slug(rec['category'])}",
+                "split": "train",
+                "category": rec["category"],
+                "prompt": template.format(prompt=rec["prompt"]),
+                "expected": rec["expected"],
+                "base_natural_idx": rec_idx,
+            })
+    return result
+
+
 def chunk_words(text: str, *, target_words: int, stride_words: int) -> list[str]:
+
     words = re.findall(r"\S+", text)
     if not words:
         return []
@@ -416,6 +538,8 @@ def build_corpus_records(
     train_prompt_augmentations: int = 8,
     target_words: int = 72,
     stride_words: int = 48,
+    include_natural_qa: bool = False,
+    natural_qa_augmentations: int = 4,
 ) -> list[dict[str, object]]:
     records: list[dict[str, object]] = []
     for source_name, text in sorted(source_texts.items()):
@@ -455,6 +579,14 @@ def build_corpus_records(
                 "base_prompt_idx": aug_record["base_prompt_idx"],
             }
         )
+
+    if include_natural_qa:
+        for nat_record in augmented_natural_qa_records(
+            NATURAL_QA_RECORDS,
+            augmentations_per_record=natural_qa_augmentations,
+        ):
+            records.append(nat_record)
+
     return records
 
 
@@ -483,11 +615,29 @@ def write_jsonl(records: list[dict[str, object]], path: Path) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=str(PROJECT_ROOT))
-    parser.add_argument("--out", default="benchmarks/qwen_eval_corpus_v1.jsonl")
+    parser.add_argument("--out", default="benchmarks/qwen_eval_corpus_v2.jsonl")
     parser.add_argument("--min-records", type=int, default=120)
     parser.add_argument("--target-words", type=int, default=72)
     parser.add_argument("--stride-words", type=int, default=48)
     parser.add_argument("--train-prompt-augmentations", type=int, default=8)
+    parser.add_argument(
+        "--include-natural-qa",
+        action="store_true",
+        default=True,
+        help="Include natural QA records (science, math, geography, etc.) in the corpus (default: True).",
+    )
+    parser.add_argument(
+        "--no-natural-qa",
+        dest="include_natural_qa",
+        action="store_false",
+        help="Exclude natural QA records.",
+    )
+    parser.add_argument(
+        "--natural-qa-augmentations",
+        type=int,
+        default=4,
+        help="Number of phrasing augmentations per natural QA record (default: 4).",
+    )
     return parser
 
 
@@ -502,6 +652,8 @@ def main() -> None:
         target_words=args.target_words,
         stride_words=args.stride_words,
         train_prompt_augmentations=args.train_prompt_augmentations,
+        include_natural_qa=args.include_natural_qa,
+        natural_qa_augmentations=args.natural_qa_augmentations,
     )
     assert_min_records(records, minimum=args.min_records)
     write_jsonl(records, out_path)
