@@ -12,7 +12,8 @@ def get_hadamard_matrix(n: int, device=None, dtype=torch.float32) -> torch.Tenso
     Returns a normalized orthogonal Hadamard matrix of size n x n.
     n must be a power of 2.
     """
-    if n not in _HADAMARD_CACHE:
+    cache_key = (n, dtype)
+    if cache_key not in _HADAMARD_CACHE:
         # Check power of 2
         if (n & (n - 1)) != 0 or n <= 0:
             raise ValueError(f"Hadamard dimension must be a power of 2, got {n}")
@@ -29,9 +30,9 @@ def get_hadamard_matrix(n: int, device=None, dtype=torch.float32) -> torch.Tenso
         H = _build(n)
         # Normalize to preserve vector length (orthogonal matrix)
         H_normalized = H / (n ** 0.5)
-        _HADAMARD_CACHE[n] = H_normalized.to(dtype)
+        _HADAMARD_CACHE[cache_key] = H_normalized.to(dtype)
         
-    mat = _HADAMARD_CACHE[n]
+    mat = _HADAMARD_CACHE[cache_key]
     if device is not None:
         mat = mat.to(device)
     return mat

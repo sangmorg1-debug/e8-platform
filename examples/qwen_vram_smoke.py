@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -50,6 +51,7 @@ SUPPORTED_SCHEDULES = (
 )
 SUPPORTED_SCALING_MODES = ("mean", "median", "row-mean", "row-median")
 SUPPORTED_DISTILL_TEACHER_MODES = ("online", "cached-lambda0")
+VALID_CORPUS_SPLITS = ("train", "validation", "test")
 ATTENTION_TARGETS = ("k_proj", "o_proj", "q_proj", "v_proj")
 MLP_TARGETS = ("down_proj", "gate_proj", "up_proj")
 TARGET_FAMILIES = {
@@ -202,6 +204,65 @@ def load_quality_texts(path: str | None) -> list[str]:
     return chunks if chunks else [text]
 
 
+def load_eval_corpus(path: str | Path) -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
+    corpus_path = Path(path)
+    for line_number, line in enumerate(corpus_path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSONL at {corpus_path}:{line_number}: {exc}") from exc
+        if not isinstance(row, dict):
+            raise ValueError(f"Corpus row {line_number} must be a JSON object.")
+        split = str(row.get("split", "")).strip()
+        if split not in VALID_CORPUS_SPLITS:
+            raise ValueError(
+                f"Unsupported corpus split {split!r} on row {line_number}; "
+                f"expected one of {VALID_CORPUS_SPLITS}."
+            )
+        corpus_record_text(row, line_number=line_number)
+        rows.append(row)
+    if not rows:
+        raise ValueError(f"Corpus {corpus_path} did not contain any records.")
+    return rows
+
+
+def corpus_record_text(row: dict[str, object], *, line_number: int | None = None) -> str:
+    text = row.get("text")
+    if isinstance(text, str) and text.strip():
+        return text.strip()
+    prompt = row.get("prompt")
+    expected = row.get("expected")
+    if isinstance(prompt, str) and prompt.strip() and isinstance(expected, str) and expected.strip():
+        return f"{prompt.strip()}\n{expected.strip()}"
+    location = f" on row {line_number}" if line_number is not None else ""
+    raise ValueError(f"Corpus record{location} must provide non-empty text or prompt+expected fields.")
+
+
+def corpus_texts_for_split(rows: list[dict[str, object]], split: str) -> list[str]:
+    texts = [corpus_record_text(row) for row in rows if row.get("split") == split]
+    if not texts:
+        raise ValueError(f"Corpus does not contain any records for split {split!r}.")
+    return texts
+
+
+def corpus_prompt_records(rows: list[dict[str, object]], split: str) -> list[dict[str, object]]:
+    records = [
+        row
+        for row in rows
+        if row.get("split") == split
+        and isinstance(row.get("prompt"), str)
+        and str(row.get("prompt")).strip()
+        and isinstance(row.get("expected"), str)
+        and str(row.get("expected")).strip()
+    ]
+    if not records:
+        raise ValueError(f"Corpus split {split!r} does not contain any prompt+expected records.")
+    return records
+
+
 def build_text_batches(tokenizer, texts: list[str], seq_len: int, max_batches: int, device: torch.device) -> torch.Tensor:
     token_ids: list[int] = []
     target_tokens = seq_len * max_batches
@@ -332,6 +393,148 @@ def evaluate_text_loss(model: nn.Module, batches: torch.Tensor) -> dict[str, flo
         "perplexity": float(torch.exp(torch.tensor(mean_loss)).item()),
         "batches": len(losses),
         "tokens": total_tokens,
+    }
+
+
+_TOKEN_RE = re.compile(r"[a-z0-9_]+")
+_TOKEN_ALIASES = {
+    "zero": "0",
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+}
+
+
+def _raw_text_tokens(text: str) -> list[str]:
+    return _TOKEN_RE.findall(text.lower())
+
+
+def _score_tokens(text: str) -> list[str]:
+    tokens: list[str] = []
+    for token in _raw_text_tokens(text):
+        pieces = token.split("_")
+        tokens.extend(_TOKEN_ALIASES.get(piece, piece) for piece in pieces if piece)
+    return tokens
+
+
+def _normalized_substring_text(text: str) -> str:
+    return " ".join(_raw_text_tokens(text))
+
+
+def score_generation_text(generated: str, expected: str) -> dict[str, object]:
+    generated_tokens = _score_tokens(generated)
+    expected_tokens = _score_tokens(expected)
+    generated_counts: dict[str, int] = {}
+    for token in generated_tokens:
+        generated_counts[token] = generated_counts.get(token, 0) + 1
+
+    overlap = 0
+    for token in expected_tokens:
+        count = generated_counts.get(token, 0)
+        if count > 0:
+            overlap += 1
+            generated_counts[token] = count - 1
+
+    precision = overlap / len(generated_tokens) if generated_tokens else 0.0
+    recall = overlap / len(expected_tokens) if expected_tokens else 0.0
+    f1 = (2 * precision * recall / (precision + recall)) if precision + recall else 0.0
+    expected_substring = _normalized_substring_text(expected)
+    generated_substring = _normalized_substring_text(generated)
+    return {
+        "exact_substring": bool(expected_substring and expected_substring in generated_substring),
+        "token_overlap_f1": f1,
+        "expected_token_recall": recall,
+        "generated_tokens": len(_raw_text_tokens(generated)),
+        "expected_tokens": len(_raw_text_tokens(expected)),
+        "overlap_tokens": overlap,
+    }
+
+
+@torch.no_grad()
+def generate_completion_text(
+    model: nn.Module,
+    tokenizer,
+    prompt: str,
+    device: torch.device,
+    *,
+    max_new_tokens: int,
+) -> str:
+    model.eval()
+    encoded = tokenizer(prompt, return_tensors="pt")
+    input_ids = encoded["input_ids"].to(device)
+    attention_mask = encoded.get("attention_mask")
+    if attention_mask is not None:
+        attention_mask = attention_mask.to(device)
+    pad_token_id = getattr(tokenizer, "pad_token_id", None)
+    eos_token_id = getattr(tokenizer, "eos_token_id", None)
+    if pad_token_id is None:
+        pad_token_id = eos_token_id
+    generated = model.generate(
+        input_ids=input_ids,
+        attention_mask=attention_mask,
+        max_new_tokens=max_new_tokens,
+        do_sample=False,
+        pad_token_id=pad_token_id,
+        eos_token_id=eos_token_id,
+    )
+    completion_ids = generated[0, input_ids.shape[1] :]
+    return tokenizer.decode(completion_ids, skip_special_tokens=True).strip()
+
+
+def evaluate_generation_quality(
+    model: nn.Module,
+    tokenizer,
+    records: list[dict[str, object]],
+    device: torch.device,
+    *,
+    max_records: int,
+    max_new_tokens: int,
+) -> dict[str, object]:
+    selected = records[:max_records] if max_records > 0 else []
+    rows = []
+    for record in selected:
+        prompt = str(record["prompt"])
+        expected = str(record["expected"])
+        completion = generate_completion_text(
+            model,
+            tokenizer,
+            prompt,
+            device,
+            max_new_tokens=max_new_tokens,
+        )
+        rows.append({
+            "id": record.get("id"),
+            "category": record.get("category"),
+            "prompt": prompt,
+            "expected": expected,
+            "generated": completion,
+            "score": score_generation_text(completion, expected),
+        })
+
+    count = len(rows)
+    if count == 0:
+        return {
+            "count": 0,
+            "exact_substring_rate": 0.0,
+            "avg_token_overlap_f1": 0.0,
+            "avg_expected_token_recall": 0.0,
+            "records": [],
+        }
+    exact = sum(1 for row in rows if row["score"]["exact_substring"])
+    avg_f1 = sum(float(row["score"]["token_overlap_f1"]) for row in rows) / count
+    avg_recall = sum(float(row["score"]["expected_token_recall"]) for row in rows) / count
+    return {
+        "count": count,
+        "exact_substring_rate": exact / count,
+        "avg_token_overlap_f1": avg_f1,
+        "avg_expected_token_recall": avg_recall,
+        "records": rows,
     }
 
 
@@ -588,7 +791,17 @@ def parse_float_list(text: str) -> list[float]:
 
 
 def _parse_recipe_value(key: str, value: str):
-    if key in {"steps", "batch_size", "seq_len", "train_batches", "eval_batches", "rotate_every", "eval_checkpoint_every"}:
+    if key in {
+        "steps",
+        "batch_size",
+        "seq_len",
+        "train_batches",
+        "eval_batches",
+        "rotate_every",
+        "eval_checkpoint_every",
+        "generation_records",
+        "max_new_tokens",
+    }:
         return int(value)
     if key in {"lr", "inactive_lr", "lambda_start", "lambda_end", "budget_mb", "distill_weight", "distill_temperature"}:
         return float(value)
@@ -816,29 +1029,40 @@ def run_quality_smoke(args) -> dict[str, object]:
     model = load_qwen_model(args.model_name, dtype, device)
     after_load = cuda_memory_snapshot(device)
 
-    texts = load_quality_texts(args.quality_text)
-    if args.quality_split == "interleaved":
-        train_batches = build_strided_text_batches(
-            tokenizer,
-            texts,
-            args.seq_len,
-            args.train_batches,
-            device,
-            start_window=0,
-            window_stride=2,
-        )
-        eval_batches = build_strided_text_batches(
-            tokenizer,
-            texts,
-            args.seq_len,
-            args.eval_batches,
-            device,
-            start_window=1,
-            window_stride=2,
-        )
+    corpus_rows: list[dict[str, object]] = []
+    if args.corpus_jsonl:
+        corpus_rows = load_eval_corpus(args.corpus_jsonl)
+        train_texts = corpus_texts_for_split(corpus_rows, args.train_split)
+        eval_texts = corpus_texts_for_split(corpus_rows, args.eval_split)
+        train_batches = build_text_batches(tokenizer, train_texts, args.seq_len, args.train_batches, device)
+        eval_batches = build_text_batches(tokenizer, eval_texts, args.seq_len, args.eval_batches, device)
     else:
-        train_batches = build_text_batches(tokenizer, texts, args.seq_len, args.train_batches, device)
-        eval_batches = build_text_batches(tokenizer, list(reversed(texts)), args.seq_len, args.eval_batches, device)
+        texts = load_quality_texts(args.quality_text)
+        if args.quality_split == "interleaved":
+            train_batches = build_strided_text_batches(
+                tokenizer,
+                texts,
+                args.seq_len,
+                args.train_batches,
+                device,
+                start_window=0,
+                window_stride=2,
+            )
+            eval_batches = build_strided_text_batches(
+                tokenizer,
+                texts,
+                args.seq_len,
+                args.eval_batches,
+                device,
+                start_window=1,
+                window_stride=2,
+            )
+        else:
+            train_batches = build_text_batches(tokenizer, texts, args.seq_len, args.train_batches, device)
+            eval_batches = build_text_batches(tokenizer, list(reversed(texts)), args.seq_len, args.eval_batches, device)
+
+    if args.corpus_jsonl and args.train_split == args.eval_split:
+        raise ValueError("quality-smoke corpus mode requires train_split and eval_split to be different.")
 
     target_modules = target_modules_for_family(args.target_family)
     print("Preparing BitLinear surgery and BlockCyclingOptimizer...")
@@ -891,6 +1115,19 @@ def run_quality_smoke(args) -> dict[str, object]:
     print(f"Evaluating post-training lambda curve: {args.eval_lambdas}...")
     eval_lambdas = parse_float_list(args.eval_lambdas)
     lambda_curve = evaluate_lambda_curve(model, eval_batches, eval_lambdas, reference["loss"], zero_shot["loss"])
+    generation_quality = None
+    if args.generation_records > 0:
+        if not corpus_rows:
+            raise ValueError("--generation-records requires --corpus-jsonl so prompts and expected answers are available.")
+        set_bitlinear_lambda(model, args.lambda_end)
+        generation_quality = evaluate_generation_quality(
+            model,
+            tokenizer,
+            corpus_prompt_records(corpus_rows, args.generation_split),
+            device,
+            max_records=args.generation_records,
+            max_new_tokens=args.max_new_tokens,
+        )
     after_training = cuda_memory_snapshot(device)
 
     quality = quality_gate_summary(reference["loss"], zero_shot["loss"], trained["loss"])
@@ -907,8 +1144,14 @@ def run_quality_smoke(args) -> dict[str, object]:
         "target_family": args.target_family,
         "target_modules": list(target_modules),
         "quality_split": args.quality_split,
+        "corpus_jsonl": args.corpus_jsonl,
+        "train_split": args.train_split,
+        "eval_split": args.eval_split,
+        "generation_split": args.generation_split,
         "train_batches": args.train_batches,
         "eval_batches": args.eval_batches,
+        "generation_records": args.generation_records,
+        "max_new_tokens": args.max_new_tokens,
         "lr": args.lr,
         "inactive_lr": args.inactive_lr,
         "distill_weight": args.distill_weight,
@@ -923,6 +1166,7 @@ def run_quality_smoke(args) -> dict[str, object]:
         "zero_shot_lambda1": zero_shot,
         "trained_lambda_end": trained,
         "lambda_curve": lambda_curve,
+        "generation_quality": generation_quality,
         "quality": quality,
         "training": training,
         "after_load": after_load,
@@ -1006,8 +1250,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--quality-text", default=None)
     parser.add_argument("--quality-split", choices=("edge", "interleaved"), default="edge")
+    parser.add_argument("--corpus-jsonl", default=None)
+    parser.add_argument("--train-split", choices=VALID_CORPUS_SPLITS, default="train")
+    parser.add_argument("--eval-split", choices=VALID_CORPUS_SPLITS, default="validation")
+    parser.add_argument("--generation-split", choices=VALID_CORPUS_SPLITS, default="test")
     parser.add_argument("--train-batches", type=int, default=2)
     parser.add_argument("--eval-batches", type=int, default=2)
+    parser.add_argument("--generation-records", type=int, default=0)
+    parser.add_argument("--max-new-tokens", type=int, default=32)
     parser.add_argument("--eval-lambdas", default="0,0.25,0.5,0.75,1")
     parser.add_argument("--eval-checkpoint-every", type=int, default=0)
     parser.add_argument("--restore-best-checkpoint", action="store_true")

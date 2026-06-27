@@ -1,4 +1,5 @@
 import torch
+import neuro_symbolic.lattice as lattice
 from neuro_symbolic.lattice import (
     get_hadamard_matrix,
     hadamard_rotation,
@@ -23,6 +24,16 @@ def test_hadamard_rotation():
     rotated = hadamard_rotation(x)
     # Norms should be preserved by orthogonal rotation
     assert torch.allclose(x.norm(dim=-1), rotated.norm(dim=-1), atol=1e-5)
+
+
+def test_hadamard_cache_is_dtype_safe():
+    lattice._HADAMARD_CACHE.clear()
+    get_hadamard_matrix(8, dtype=torch.bfloat16)
+
+    x = torch.randn(2, 8, dtype=torch.float32)
+    rotated = hadamard_rotation(x)
+
+    assert rotated.dtype == torch.float32
 
 def test_generate_e8_roots():
     roots = generate_e8_roots()

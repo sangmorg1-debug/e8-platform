@@ -28,9 +28,13 @@ from examples.qwen_vram_smoke import (
     TARGET_FAMILIES,
     build_strided_text_batches,
     build_text_batches,
+    corpus_prompt_records,
+    corpus_texts_for_split,
     cuda_memory_snapshot,
+    evaluate_generation_quality,
     evaluate_text_loss,
     json_safe_report,
+    load_eval_corpus,
     load_quality_texts,
     load_qwen_model,
     prepare_qwen_for_block_cycling,
@@ -42,8 +46,32 @@ from examples.qwen_vram_smoke import (
 )
 
 
+LONG_TRAINING_STEPS = 112
+
+
+def validate_heldout_training_args(args) -> None:
+    if args.steps <= LONG_TRAINING_STEPS:
+        return
+    if not args.corpus_jsonl:
+        raise ValueError(
+            f"Longer runs above {LONG_TRAINING_STEPS} steps require --corpus-jsonl "
+            "so training and validation data are explicit."
+        )
+    if args.train_split == args.eval_split:
+        raise ValueError("Longer runs require train_split and eval_split to use a different split.")
+    if args.eval_checkpoint_every <= 0 or not args.restore_best_checkpoint:
+        raise ValueError(
+            "Longer runs require eval checkpoint selection: set --eval-checkpoint-every > 0 "
+            "and keep --restore-best-checkpoint enabled."
+        )
+
+
 def run_pack_smoke(args) -> dict[str, object]:
     from transformers import AutoTokenizer
+
+    validate_heldout_training_args(args)
+    if args.compare_e8_embeddings and args.quantize_embeddings:
+        raise ValueError("--compare-e8-embeddings expects the primary artifact to be projection-only.")
 
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     dtype = resolve_dtype(args.dtype)
@@ -56,29 +84,44 @@ def run_pack_smoke(args) -> dict[str, object]:
     tokenizer = AutoTokenizer.from_pretrained(args.model_name)
     model = load_qwen_model(args.model_name, dtype, device)
 
-    texts = load_quality_texts(args.quality_text)
-    if args.quality_split == "interleaved":
-        train_batches = build_strided_text_batches(
-            tokenizer,
-            texts,
-            args.seq_len,
-            args.train_batches,
-            device,
-            start_window=0,
-            window_stride=2,
-        )
-        eval_batches = build_strided_text_batches(
-            tokenizer,
-            texts,
-            args.seq_len,
-            args.eval_batches,
-            device,
-            start_window=1,
-            window_stride=2,
-        )
+    corpus_rows: list[dict[str, object]] = []
+    generation_records: list[dict[str, object]] = []
+    if args.corpus_jsonl:
+        if args.train_split == args.eval_split:
+            raise ValueError("Corpus mode requires train_split and eval_split to use different splits.")
+        corpus_rows = load_eval_corpus(args.corpus_jsonl)
+        train_texts = corpus_texts_for_split(corpus_rows, args.train_split)
+        eval_texts = corpus_texts_for_split(corpus_rows, args.eval_split)
+        train_batches = build_text_batches(tokenizer, train_texts, args.seq_len, args.train_batches, device)
+        eval_batches = build_text_batches(tokenizer, eval_texts, args.seq_len, args.eval_batches, device)
+        if args.generation_records > 0:
+            generation_records = corpus_prompt_records(corpus_rows, args.generation_split)
     else:
-        train_batches = build_text_batches(tokenizer, texts, args.seq_len, args.train_batches, device)
-        eval_batches = build_text_batches(tokenizer, list(reversed(texts)), args.seq_len, args.eval_batches, device)
+        if args.generation_records > 0:
+            raise ValueError("--generation-records requires --corpus-jsonl.")
+        texts = load_quality_texts(args.quality_text)
+        if args.quality_split == "interleaved":
+            train_batches = build_strided_text_batches(
+                tokenizer,
+                texts,
+                args.seq_len,
+                args.train_batches,
+                device,
+                start_window=0,
+                window_stride=2,
+            )
+            eval_batches = build_strided_text_batches(
+                tokenizer,
+                texts,
+                args.seq_len,
+                args.eval_batches,
+                device,
+                start_window=1,
+                window_stride=2,
+            )
+        else:
+            train_batches = build_text_batches(tokenizer, texts, args.seq_len, args.train_batches, device)
+            eval_batches = build_text_batches(tokenizer, list(reversed(texts)), args.seq_len, args.eval_batches, device)
 
     target_modules = target_modules_for_family(args.target_family)
     print("Preparing BitLinear hybrid target...")
@@ -118,6 +161,16 @@ def run_pack_smoke(args) -> dict[str, object]:
 
     set_bitlinear_lambda(model, 1.0)
     source_loss = evaluate_text_loss(model, eval_batches)
+    source_generation = None
+    if generation_records:
+        source_generation = evaluate_generation_quality(
+            model,
+            tokenizer,
+            generation_records,
+            device,
+            max_records=args.generation_records,
+            max_new_tokens=args.max_new_tokens,
+        )
     save_packed_qwen_model(
         model,
         tokenizer,
@@ -126,6 +179,15 @@ def run_pack_smoke(args) -> dict[str, object]:
         target_modules=target_modules,
         quantize_embeddings=args.quantize_embeddings,
     )
+    if args.compare_e8_embeddings:
+        save_packed_qwen_model(
+            model,
+            tokenizer,
+            args.e8_pack_out,
+            device,
+            target_modules=target_modules,
+            quantize_embeddings=True,
+        )
     source_peak = cuda_memory_snapshot(device)
 
     print("Reloading packed projection artifact...")
@@ -135,7 +197,50 @@ def run_pack_smoke(args) -> dict[str, object]:
         torch.cuda.reset_peak_memory_stats(device)
     reloaded = load_packed_qwen_model(args.pack_out, device=device)
     reloaded_loss = evaluate_text_loss(reloaded, eval_batches)
+    reloaded_generation = None
+    if generation_records:
+        reloaded_generation = evaluate_generation_quality(
+            reloaded,
+            tokenizer,
+            generation_records,
+            device,
+            max_records=args.generation_records,
+            max_new_tokens=args.max_new_tokens,
+        )
     reload_peak = cuda_memory_snapshot(device)
+
+    e8_embedding_damage = None
+    if args.compare_e8_embeddings:
+        del reloaded
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats(device)
+        print("Reloading packed projection + E8 embedding artifact...")
+        e8_reloaded = load_packed_qwen_model(args.e8_pack_out, device=device)
+        e8_loss = evaluate_text_loss(e8_reloaded, eval_batches)
+        e8_generation = None
+        if generation_records:
+            e8_generation = evaluate_generation_quality(
+                e8_reloaded,
+                tokenizer,
+                generation_records,
+                device,
+                max_records=args.generation_records,
+                max_new_tokens=args.max_new_tokens,
+            )
+        e8_peak = cuda_memory_snapshot(device)
+        e8_embedding_damage = {
+            "pack_out": args.e8_pack_out,
+            "reloaded_packed_lambda1": e8_loss,
+            "loss_delta_vs_projection_only": float(e8_loss["loss"]) - float(reloaded_loss["loss"]),
+            "generation_quality": e8_generation,
+            "avg_generation_f1_delta_vs_projection_only": (
+                float(e8_generation["avg_token_overlap_f1"]) - float(reloaded_generation["avg_token_overlap_f1"])
+                if e8_generation is not None and reloaded_generation is not None
+                else None
+            ),
+            "reload_peak": e8_peak,
+        }
 
     loss_delta = abs(float(reloaded_loss["loss"]) - float(source_loss["loss"]))
     report = {
@@ -146,6 +251,12 @@ def run_pack_smoke(args) -> dict[str, object]:
         "target_family": args.target_family,
         "target_modules": list(target_modules),
         "scaling_mode": args.scaling_mode,
+        "corpus_jsonl": args.corpus_jsonl,
+        "train_split": args.train_split,
+        "eval_split": args.eval_split,
+        "generation_split": args.generation_split,
+        "generation_records": args.generation_records,
+        "max_new_tokens": args.max_new_tokens,
         "quantize_embeddings": args.quantize_embeddings,
         "pack_out": args.pack_out,
         "loss_tolerance": args.max_loss_delta,
@@ -153,7 +264,10 @@ def run_pack_smoke(args) -> dict[str, object]:
         "reference_lambda0": reference,
         "zero_shot_lambda1": zero_shot,
         "source_packed_lambda1": source_loss,
+        "source_generation_quality": source_generation,
         "reloaded_packed_lambda1": reloaded_loss,
+        "reloaded_generation_quality": reloaded_generation,
+        "e8_embedding_damage": e8_embedding_damage,
         "loss_delta": loss_delta,
         "training": training,
         "source_peak": source_peak,
@@ -171,6 +285,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.set_defaults(use_checkpoint=True)
     parser.add_argument("--quality-text", default=None)
     parser.add_argument("--quality-split", choices=("edge", "interleaved"), default="interleaved")
+    parser.add_argument("--corpus-jsonl", default=None)
+    parser.add_argument("--train-split", choices=("train", "validation", "test"), default="train")
+    parser.add_argument("--eval-split", choices=("train", "validation", "test"), default="validation")
+    parser.add_argument("--generation-split", choices=("train", "validation", "test"), default="test")
+    parser.add_argument("--generation-records", type=int, default=0)
+    parser.add_argument("--max-new-tokens", type=int, default=32)
     parser.add_argument("--target-family", choices=tuple(TARGET_FAMILIES), default="attention_gate")
     parser.add_argument("--scaling-mode", choices=SUPPORTED_SCALING_MODES, default="mean")
     parser.add_argument("--schedule", choices=SUPPORTED_SCHEDULES, default="full-ternary")
@@ -186,11 +306,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--lambda-end", type=float, default=1.0)
     parser.add_argument("--eval-checkpoint-every", type=int, default=28)
     parser.add_argument("--restore-best-checkpoint", action="store_true", default=True)
+    parser.add_argument("--no-restore-best-checkpoint", dest="restore_best_checkpoint", action="store_false")
     parser.add_argument("--distill-weight", type=float, default=2.0)
     parser.add_argument("--distill-temperature", type=float, default=2.0)
     parser.add_argument("--distill-teacher-mode", choices=SUPPORTED_DISTILL_TEACHER_MODES, default="cached-lambda0")
     parser.add_argument("--pack-out", default="artifacts/qwen_attention_gate_projection_only_packed.pt")
     parser.add_argument("--quantize-embeddings", action="store_true")
+    parser.add_argument("--compare-e8-embeddings", action="store_true")
+    parser.add_argument("--e8-pack-out", default="artifacts/qwen_attention_gate_projection_plus_e8_packed.pt")
     parser.add_argument("--max-loss-delta", type=float, default=0.05)
     parser.add_argument("--json-out", default=None)
     return parser

@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import json
 import torch
 import torch.nn as nn
 import math
@@ -245,6 +246,73 @@ def test_build_text_batches_rejects_too_little_text():
         raise AssertionError("expected ValueError")
 
 
+def test_load_eval_corpus_reads_jsonl_and_filters_splits(tmp_path):
+    from examples.qwen_vram_smoke import corpus_prompt_records, corpus_texts_for_split, load_eval_corpus
+
+    corpus_path = tmp_path / "corpus.jsonl"
+    rows = [
+        {"id": "train-text", "split": "train", "text": "Train document text."},
+        {
+            "id": "valid-prompt",
+            "split": "validation",
+            "prompt": "What is the baseline target?",
+            "expected": "attention_gate with cached teacher distillation weight 2",
+        },
+        {"id": "test-text", "split": "test", "text": "Held-out test document."},
+    ]
+    corpus_path.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+
+    corpus = load_eval_corpus(corpus_path)
+
+    assert [row["id"] for row in corpus] == ["train-text", "valid-prompt", "test-text"]
+    assert corpus_texts_for_split(corpus, "train") == ["Train document text."]
+    assert corpus_texts_for_split(corpus, "validation") == [
+        "What is the baseline target?\nattention_gate with cached teacher distillation weight 2"
+    ]
+    assert corpus_prompt_records(corpus, "validation") == [rows[1]]
+
+
+def test_load_eval_corpus_rejects_unknown_split(tmp_path):
+    from examples.qwen_vram_smoke import load_eval_corpus
+
+    corpus_path = tmp_path / "bad.jsonl"
+    corpus_path.write_text(json.dumps({"id": "bad", "split": "dev", "text": "bad split"}), encoding="utf-8")
+
+    try:
+        load_eval_corpus(corpus_path)
+    except ValueError as exc:
+        assert "Unsupported corpus split" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_score_generation_text_reports_overlap_and_expected_recall():
+    from examples.qwen_vram_smoke import score_generation_text
+
+    score = score_generation_text(
+        "The baseline is attention gate with cached teacher distill weight two.",
+        "attention_gate cached teacher distillation weight 2",
+    )
+
+    assert score["exact_substring"] is False
+    assert 0.5 < score["token_overlap_f1"] < 1.0
+    assert 0.5 < score["expected_token_recall"] < 1.0
+    assert score["generated_tokens"] > 0
+    assert score["expected_tokens"] == 6
+
+
+def test_score_generation_text_treats_exact_expected_substring_as_match():
+    from examples.qwen_vram_smoke import score_generation_text
+
+    score = score_generation_text(
+        "Result: attention_gate cached teacher distillation weight 2 is the baseline.",
+        "attention_gate cached teacher distillation weight 2",
+    )
+
+    assert score["exact_substring"] is True
+    assert score["expected_token_recall"] == 1.0
+
+
 def test_build_strided_text_batches_selects_interleaved_windows():
     from examples.qwen_vram_smoke import build_strided_text_batches
 
@@ -280,10 +348,30 @@ def test_quality_gate_summary_reports_zero_shot_and_training_deltas():
 def test_parser_accepts_quality_smoke_mode():
     from examples.qwen_vram_smoke import build_parser
 
-    args = build_parser().parse_args(["--mode", "quality-smoke", "--quality-text", "texts.txt"])
+    args = build_parser().parse_args([
+        "--mode",
+        "quality-smoke",
+        "--quality-text",
+        "texts.txt",
+        "--corpus-jsonl",
+        "corpus.jsonl",
+        "--train-split",
+        "train",
+        "--eval-split",
+        "validation",
+        "--generation-split",
+        "test",
+        "--generation-records",
+        "4",
+    ])
 
     assert args.mode == "quality-smoke"
     assert args.quality_text == "texts.txt"
+    assert args.corpus_jsonl == "corpus.jsonl"
+    assert args.train_split == "train"
+    assert args.eval_split == "validation"
+    assert args.generation_split == "test"
+    assert args.generation_records == 4
 
 
 def test_json_safe_report_replaces_non_finite_floats():
@@ -411,7 +499,8 @@ def test_parse_sweep_recipe_reads_overrides_and_defaults():
 
     recipe = parse_sweep_recipe(
         "cosine28:schedule=cosine,steps=28,lr=0.0001,inactive_lr=0,batch_size=2,"
-        "distill_weight=0.25,distill_temperature=2,distill_teacher_mode=cached-lambda0"
+        "distill_weight=0.25,distill_temperature=2,distill_teacher_mode=cached-lambda0,"
+        "generation_records=3,max_new_tokens=24"
     )
 
     assert recipe["name"] == "cosine28"
@@ -423,6 +512,8 @@ def test_parse_sweep_recipe_reads_overrides_and_defaults():
     assert recipe["distill_weight"] == 0.25
     assert recipe["distill_temperature"] == 2.0
     assert recipe["distill_teacher_mode"] == "cached-lambda0"
+    assert recipe["generation_records"] == 3
+    assert recipe["max_new_tokens"] == 24
 
 
 def test_parser_accepts_sweep_mode_and_eval_lambdas():
@@ -481,3 +572,153 @@ def test_swap_to_packed_2bit_linear_accepts_hybrid_targets():
     assert isinstance(model.model.layers[0].mlp.gate_proj, FusedPacked2BitLinear)
     assert isinstance(model.model.layers[0].self_attn.k_proj, nn.Linear)
     assert isinstance(model.model.layers[0].mlp.up_proj, nn.Linear)
+
+
+def test_hybrid_pack_parser_defaults_to_attention_gate_cached_teacher_baseline():
+    from examples.qwen_hybrid_pack_smoke import build_parser
+
+    args = build_parser().parse_args([])
+
+    assert args.target_family == "attention_gate"
+    assert args.distill_weight == 2.0
+    assert args.distill_teacher_mode == "cached-lambda0"
+    assert args.restore_best_checkpoint is True
+    assert args.quantize_embeddings is False
+
+
+def test_hybrid_pack_parser_accepts_corpus_generation_and_e8_compare_options():
+    from examples.qwen_hybrid_pack_smoke import build_parser
+
+    args = build_parser().parse_args([
+        "--corpus-jsonl",
+        "benchmarks/qwen_eval_corpus_v1.jsonl",
+        "--train-split",
+        "train",
+        "--eval-split",
+        "validation",
+        "--generation-split",
+        "test",
+        "--generation-records",
+        "5",
+        "--max-new-tokens",
+        "24",
+        "--compare-e8-embeddings",
+        "--e8-pack-out",
+        "artifacts/e8.pt",
+    ])
+
+    assert args.corpus_jsonl == "benchmarks/qwen_eval_corpus_v1.jsonl"
+    assert args.train_split == "train"
+    assert args.eval_split == "validation"
+    assert args.generation_split == "test"
+    assert args.generation_records == 5
+    assert args.max_new_tokens == 24
+    assert args.compare_e8_embeddings is True
+    assert args.e8_pack_out == "artifacts/e8.pt"
+
+
+def test_validate_heldout_training_args_requires_corpus_for_long_runs():
+    from examples.qwen_hybrid_pack_smoke import validate_heldout_training_args
+
+    args = SimpleNamespace(
+        steps=168,
+        corpus_jsonl=None,
+        train_split="train",
+        eval_split="validation",
+        eval_checkpoint_every=28,
+        restore_best_checkpoint=True,
+    )
+
+    try:
+        validate_heldout_training_args(args)
+    except ValueError as exc:
+        assert "--corpus-jsonl" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_validate_heldout_training_args_rejects_same_train_and_eval_split():
+    from examples.qwen_hybrid_pack_smoke import validate_heldout_training_args
+
+    args = SimpleNamespace(
+        steps=168,
+        corpus_jsonl="benchmarks/qwen_eval_corpus_v1.jsonl",
+        train_split="train",
+        eval_split="train",
+        eval_checkpoint_every=28,
+        restore_best_checkpoint=True,
+    )
+
+    try:
+        validate_heldout_training_args(args)
+    except ValueError as exc:
+        assert "different split" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_validate_heldout_training_args_requires_eval_checkpoint_restore():
+    from examples.qwen_hybrid_pack_smoke import validate_heldout_training_args
+
+    args = SimpleNamespace(
+        steps=168,
+        corpus_jsonl="benchmarks/qwen_eval_corpus_v1.jsonl",
+        train_split="train",
+        eval_split="validation",
+        eval_checkpoint_every=0,
+        restore_best_checkpoint=False,
+    )
+
+    try:
+        validate_heldout_training_args(args)
+    except ValueError as exc:
+        assert "eval checkpoint" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_validate_heldout_training_args_allows_short_fixture_runs_without_corpus():
+    from examples.qwen_hybrid_pack_smoke import validate_heldout_training_args
+
+    args = SimpleNamespace(
+        steps=112,
+        corpus_jsonl=None,
+        train_split="train",
+        eval_split="validation",
+        eval_checkpoint_every=28,
+        restore_best_checkpoint=True,
+    )
+
+    validate_heldout_training_args(args)
+
+
+def test_eval_corpus_builder_emits_valid_records_across_all_splits():
+    from examples.qwen_eval_corpus import build_corpus_records
+
+    source_texts = {
+        "doc_a.md": " ".join(f"alpha{i}" for i in range(180)),
+        "doc_b.md": " ".join(f"beta{i}" for i in range(180)),
+    }
+    prompt_records = [
+        {"category": "baseline", "prompt": f"Prompt {i}?", "expected": f"Expected answer {i}"}
+        for i in range(12)
+    ]
+
+    records = build_corpus_records(source_texts, prompt_records=prompt_records, target_words=24, stride_words=18)
+
+    assert {"train", "validation", "test"} <= {row["split"] for row in records}
+    assert any(row.get("prompt") and row.get("expected") for row in records)
+    assert any(row.get("prompt") and row["split"] == "test" for row in records)
+    assert not any(row.get("prompt") and row["split"] == "train" for row in records)
+    assert all(row["id"] and row["split"] and row["category"] for row in records)
+
+
+def test_eval_corpus_builder_rejects_too_few_records():
+    from examples.qwen_eval_corpus import assert_min_records
+
+    try:
+        assert_min_records([{"id": "one"}], minimum=2)
+    except ValueError as exc:
+        assert "too small" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
