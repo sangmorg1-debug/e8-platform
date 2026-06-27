@@ -53,6 +53,7 @@ SUPPORTED_SCALING_MODES = ("mean", "median", "row-mean", "row-median")
 SUPPORTED_DISTILL_TEACHER_MODES = ("online", "cached-lambda0")
 VALID_CORPUS_SPLITS = ("train", "validation", "test")
 CHECKPOINT_SELECTION_MODES = ("auto", "recovery", "generation")
+TRAIN_OBJECTIVES = ("lm", "qa-sft")
 ATTENTION_TARGETS = ("k_proj", "o_proj", "q_proj", "v_proj")
 MLP_TARGETS = ("down_proj", "gate_proj", "up_proj")
 TARGET_FAMILIES = {
@@ -282,6 +283,72 @@ def build_text_batches(tokenizer, texts: list[str], seq_len: int, max_batches: i
     return torch.tensor(token_ids[:target_tokens], dtype=torch.long, device=device).view(max_batches, seq_len)
 
 
+def qa_sft_text(prompt: str, expected: str) -> tuple[str, str]:
+    prefix = f"Question: {prompt.strip()}\nAnswer: "
+    return prefix, f"{prefix}{expected.strip()}"
+
+
+def build_qa_sft_batches(
+    tokenizer,
+    records: list[dict[str, object]],
+    seq_len: int,
+    max_batches: int,
+    device: torch.device,
+) -> dict[str, torch.Tensor]:
+    if seq_len < 1:
+        raise ValueError("seq_len must be >= 1.")
+    if max_batches < 1:
+        raise ValueError("max_batches must be >= 1.")
+    if not records:
+        raise ValueError("QA-SFT training requires at least one prompt+expected record.")
+
+    pad_token_id = getattr(tokenizer, "pad_token_id", None)
+    if pad_token_id is None:
+        pad_token_id = getattr(tokenizer, "eos_token_id", None)
+    if pad_token_id is None:
+        pad_token_id = 0
+    eos_token_id = getattr(tokenizer, "eos_token_id", None)
+
+    input_rows: list[list[int]] = []
+    label_rows: list[list[int]] = []
+    record_idx = 0
+    attempts = 0
+    max_attempts = max_batches * max(4, len(records) * 2)
+    while len(input_rows) < max_batches and attempts < max_attempts:
+        record = records[record_idx % len(records)]
+        record_idx += 1
+        attempts += 1
+        prefix, full_text = qa_sft_text(str(record["prompt"]), str(record["expected"]))
+        prefix_ids = [int(token_id) for token_id in tokenizer(prefix, add_special_tokens=False)["input_ids"]]
+        full_ids = [int(token_id) for token_id in tokenizer(full_text, add_special_tokens=False)["input_ids"]]
+        if eos_token_id is not None:
+            full_ids.append(int(eos_token_id))
+
+        input_ids = full_ids[:seq_len]
+        labels = list(input_ids)
+        prompt_tokens = min(len(prefix_ids), len(labels))
+        for label_idx in range(prompt_tokens):
+            labels[label_idx] = -100
+        if all(label == -100 for label in labels):
+            continue
+        while len(input_ids) < seq_len:
+            input_ids.append(int(pad_token_id))
+            labels.append(-100)
+        input_rows.append(input_ids)
+        label_rows.append(labels)
+
+    if len(input_rows) < max_batches:
+        raise ValueError(
+            f"Not enough QA-SFT records with answer tokens inside seq_len={seq_len}: "
+            f"built {len(input_rows)} rows, need {max_batches}."
+        )
+
+    return {
+        "input_ids": torch.tensor(input_rows, dtype=torch.long, device=device),
+        "labels": torch.tensor(label_rows, dtype=torch.long, device=device),
+    }
+
+
 def build_strided_text_batches(
     tokenizer,
     texts: list[str],
@@ -370,6 +437,27 @@ def select_cyclic_batch(batches: torch.Tensor, step: int, batch_size: int) -> tu
     indices = [(start_idx + offset) % batches.size(0) for offset in range(batch_size)]
     index_tensor = torch.tensor(indices, dtype=torch.long, device=batches.device)
     return batches.index_select(0, index_tensor), indices
+
+
+def training_pool_input_ids(batch_pool) -> torch.Tensor:
+    if isinstance(batch_pool, dict):
+        return batch_pool["input_ids"]
+    return batch_pool
+
+
+def select_cyclic_training_batch(batch_pool, step: int, batch_size: int) -> tuple[torch.Tensor, torch.Tensor, list[int]]:
+    input_pool = training_pool_input_ids(batch_pool)
+    input_ids, indices = select_cyclic_batch(input_pool, step, batch_size)
+    if isinstance(batch_pool, dict):
+        labels_pool = batch_pool.get("labels")
+        if labels_pool is None:
+            labels = input_ids
+        else:
+            index_tensor = torch.tensor(indices, dtype=torch.long, device=labels_pool.device)
+            labels = labels_pool.index_select(0, index_tensor)
+    else:
+        labels = input_ids
+    return input_ids, labels, indices
 
 
 @torch.no_grad()
@@ -580,8 +668,9 @@ def build_lambda0_teacher_cache(model: nn.Module, batch_pool: torch.Tensor) -> t
     set_bitlinear_lambda(model, 0.0)
     model.eval()
     cached_rows = []
+    input_pool = training_pool_input_ids(batch_pool)
     with torch.no_grad():
-        for row in batch_pool:
+        for row in input_pool:
             cached_rows.append(model(input_ids=row.unsqueeze(0)).logits.detach().cpu())
     if was_training:
         model.train()
@@ -701,6 +790,7 @@ def run_tiny_training_steps(
     distill_teacher_mode: str = "online",
     eval_generation_fn=None,
     checkpoint_selection: str = "recovery",
+    train_objective: str = "lm",
 ) -> dict[str, object]:
     if eval_checkpoint_every > 0 and (eval_batches is None or reference_loss is None or zero_shot_loss is None):
         raise ValueError("eval_batches, reference_loss, and zero_shot_loss are required when eval_checkpoint_every > 0.")
@@ -708,6 +798,8 @@ def run_tiny_training_steps(
         raise ValueError(f"Unsupported checkpoint_selection {checkpoint_selection!r}.")
     if checkpoint_selection == "generation" and eval_generation_fn is None:
         raise ValueError("checkpoint_selection='generation' requires eval_generation_fn.")
+    if train_objective not in TRAIN_OBJECTIVES:
+        raise ValueError(f"Unsupported train_objective {train_objective!r}.")
     if distill_weight < 0:
         raise ValueError("distill_weight must be non-negative.")
     if distill_temperature <= 0:
@@ -736,7 +828,7 @@ def run_tiny_training_steps(
                 setup.optimizer.set_active_block(block_idx)
 
             lam = lambda_schedule(step, steps, lambda_start, lambda_end, schedule)
-            input_ids, batch_indices = select_cyclic_batch(batch_pool, step, batch_size)
+            input_ids, labels, batch_indices = select_cyclic_training_batch(batch_pool, step, batch_size)
 
             teacher_logits = None
             if distill_weight > 0:
@@ -750,7 +842,7 @@ def run_tiny_training_steps(
                     model.train()
 
             set_bitlinear_lambda(model, lam)
-            out = model(input_ids=input_ids, labels=input_ids)
+            out = model(input_ids=input_ids, labels=labels)
             task_loss = out.loss
             distill = (
                 distillation_loss(out.logits, teacher_logits, temperature=distill_temperature)
@@ -814,6 +906,7 @@ def run_tiny_training_steps(
         "restore_best_checkpoint": restore_best_checkpoint,
         "restored_best_checkpoint": bool(restore_best_checkpoint and best_snapshot is not None),
         "checkpoint_selection": checkpoint_selection,
+        "train_objective": train_objective,
         "distill_weight": distill_weight,
         "distill_temperature": distill_temperature,
         "distill_teacher_mode": distill_teacher_mode,
@@ -1082,9 +1175,20 @@ def run_quality_smoke(args) -> dict[str, object]:
         corpus_rows = load_eval_corpus(args.corpus_jsonl)
         train_texts = corpus_texts_for_split(corpus_rows, args.train_split)
         eval_texts = corpus_texts_for_split(corpus_rows, args.eval_split)
-        train_batches = build_text_batches(tokenizer, train_texts, args.seq_len, args.train_batches, device)
+        if args.train_objective == "qa-sft":
+            train_batches = build_qa_sft_batches(
+                tokenizer,
+                corpus_prompt_records(corpus_rows, args.train_split),
+                args.seq_len,
+                args.train_batches,
+                device,
+            )
+        else:
+            train_batches = build_text_batches(tokenizer, train_texts, args.seq_len, args.train_batches, device)
         eval_batches = build_text_batches(tokenizer, eval_texts, args.seq_len, args.eval_batches, device)
     else:
+        if args.train_objective == "qa-sft":
+            raise ValueError("--train-objective qa-sft requires --corpus-jsonl.")
         texts = load_quality_texts(args.quality_text)
         if args.quality_split == "interleaved":
             train_batches = build_strided_text_batches(
@@ -1176,6 +1280,7 @@ def run_quality_smoke(args) -> dict[str, object]:
         distill_teacher_mode=args.distill_teacher_mode,
         eval_generation_fn=eval_generation_fn,
         checkpoint_selection=args.checkpoint_selection,
+        train_objective=args.train_objective,
     )
 
     print("Evaluating post-training loss at lambda_end...")
@@ -1212,6 +1317,7 @@ def run_quality_smoke(args) -> dict[str, object]:
         "scaling_mode": args.scaling_mode,
         "target_family": args.target_family,
         "target_modules": list(target_modules),
+        "train_objective": args.train_objective,
         "quality_split": args.quality_split,
         "corpus_jsonl": args.corpus_jsonl,
         "train_split": args.train_split,
@@ -1311,6 +1417,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--distill-weight", type=float, default=0.0)
     parser.add_argument("--distill-temperature", type=float, default=2.0)
     parser.add_argument("--distill-teacher-mode", choices=SUPPORTED_DISTILL_TEACHER_MODES, default="online")
+    parser.add_argument("--train-objective", choices=TRAIN_OBJECTIVES, default="lm")
     parser.add_argument("--schedule", choices=SUPPORTED_SCHEDULES, default="linear")
     parser.add_argument("--scaling-mode", choices=SUPPORTED_SCALING_MODES, default="mean")
     parser.add_argument("--target-family", choices=tuple(TARGET_FAMILIES), default="all")

@@ -280,6 +280,47 @@ def test_build_text_batches_rejects_too_little_text():
         raise AssertionError("expected ValueError")
 
 
+def test_build_qa_sft_batches_masks_prompt_and_padding_labels():
+    from examples.qwen_vram_smoke import build_qa_sft_batches
+
+    class FakeTokenizer:
+        eos_token_id = 99
+        pad_token_id = 0
+
+        def __call__(self, text, add_special_tokens=False):
+            vocab = {
+                "Question:": 1,
+                "What": 2,
+                "baseline?": 3,
+                "Answer:": 4,
+                "attention_gate": 5,
+                "cached": 6,
+            }
+            return {"input_ids": [vocab[token] for token in text.split()]}
+
+    records = [{"prompt": "What baseline?", "expected": "attention_gate cached"}]
+
+    batches = build_qa_sft_batches(FakeTokenizer(), records, seq_len=8, max_batches=1, device=torch.device("cpu"))
+
+    assert batches["input_ids"].tolist() == [[1, 2, 3, 4, 5, 6, 99, 0]]
+    assert batches["labels"].tolist() == [[-100, -100, -100, -100, 5, 6, 99, -100]]
+
+
+def test_select_cyclic_training_batch_preserves_supervised_labels():
+    from examples.qwen_vram_smoke import select_cyclic_training_batch
+
+    pool = {
+        "input_ids": torch.tensor([[1, 2], [3, 4], [5, 6]]),
+        "labels": torch.tensor([[-100, 2], [-100, 4], [-100, 6]]),
+    }
+
+    input_ids, labels, indices = select_cyclic_training_batch(pool, step=1, batch_size=2)
+
+    assert input_ids.tolist() == [[5, 6], [1, 2]]
+    assert labels.tolist() == [[-100, 6], [-100, 2]]
+    assert indices == [2, 0]
+
+
 def test_load_eval_corpus_reads_jsonl_and_filters_splits(tmp_path):
     from examples.qwen_vram_smoke import corpus_prompt_records, corpus_texts_for_split, load_eval_corpus
 
@@ -405,6 +446,8 @@ def test_parser_accepts_quality_smoke_mode():
         "2",
         "--checkpoint-max-new-tokens",
         "16",
+        "--train-objective",
+        "qa-sft",
     ])
 
     assert args.mode == "quality-smoke"
@@ -418,6 +461,7 @@ def test_parser_accepts_quality_smoke_mode():
     assert args.checkpoint_generation_split == "validation"
     assert args.checkpoint_generation_records == 2
     assert args.checkpoint_max_new_tokens == 16
+    assert args.train_objective == "qa-sft"
 
 
 def test_json_safe_report_replaces_non_finite_floats():
@@ -656,6 +700,8 @@ def test_hybrid_pack_parser_accepts_corpus_generation_and_e8_compare_options():
         "4",
         "--checkpoint-max-new-tokens",
         "16",
+        "--train-objective",
+        "qa-sft",
         "--max-new-tokens",
         "24",
         "--compare-e8-embeddings",
@@ -672,6 +718,7 @@ def test_hybrid_pack_parser_accepts_corpus_generation_and_e8_compare_options():
     assert args.checkpoint_generation_split == "validation"
     assert args.checkpoint_generation_records == 4
     assert args.checkpoint_max_new_tokens == 16
+    assert args.train_objective == "qa-sft"
     assert args.max_new_tokens == 24
     assert args.compare_e8_embeddings is True
     assert args.e8_pack_out == "artifacts/e8.pt"
@@ -818,8 +865,9 @@ def test_eval_corpus_builder_emits_valid_records_across_all_splits():
 
     assert {"train", "validation", "test"} <= {row["split"] for row in records}
     assert any(row.get("prompt") and row.get("expected") for row in records)
+    assert any(row.get("prompt") and row["split"] == "train" for row in records)
+    assert any(row.get("prompt") and row["split"] == "validation" for row in records)
     assert any(row.get("prompt") and row["split"] == "test" for row in records)
-    assert not any(row.get("prompt") and row["split"] == "train" for row in records)
     assert all(row["id"] and row["split"] and row["category"] for row in records)
 
 

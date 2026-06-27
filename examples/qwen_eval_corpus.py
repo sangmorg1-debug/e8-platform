@@ -132,7 +132,12 @@ def split_for_index(index: int) -> str:
 
 
 def prompt_split_for_index(index: int) -> str:
-    return "validation" if index % 3 == 0 else "test"
+    bucket = index % 5
+    if bucket < 2:
+        return "train"
+    if bucket == 2:
+        return "validation"
+    return "test"
 
 
 def chunk_words(text: str, *, target_words: int, stride_words: int) -> list[str]:

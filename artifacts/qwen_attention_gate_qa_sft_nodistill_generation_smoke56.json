@@ -1,0 +1,870 @@
+{
+  "mode": "qwen-hybrid-pack-smoke",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "target_family": "attention_gate",
+  "target_modules": [
+    "gate_proj",
+    "k_proj",
+    "o_proj",
+    "q_proj",
+    "v_proj"
+  ],
+  "scaling_mode": "mean",
+  "train_objective": "qa-sft",
+  "corpus_jsonl": "benchmarks\\qwen_eval_corpus_v1.jsonl",
+  "train_split": "train",
+  "eval_split": "validation",
+  "generation_split": "test",
+  "generation_records": 4,
+  "max_new_tokens": 32,
+  "checkpoint_selection": "generation",
+  "checkpoint_generation_split": "validation",
+  "checkpoint_generation_records": 4,
+  "checkpoint_max_new_tokens": 32,
+  "quantize_embeddings": false,
+  "pack_out": "artifacts\\qwen_attention_gate_qa_sft_nodistill_generation_smoke56_projection_only_packed.pt",
+  "loss_tolerance": 0.1,
+  "loss_equivalent": true,
+  "reference_lambda0": {
+    "loss": 5.815496802330017,
+    "perplexity": 335.4580383300781,
+    "batches": 8,
+    "tokens": 512
+  },
+  "zero_shot_lambda1": {
+    "loss": 14.209151864051819,
+    "perplexity": 1482369.25,
+    "batches": 8,
+    "tokens": 512
+  },
+  "source_packed_lambda1": {
+    "loss": 10.407216668128967,
+    "perplexity": 33097.6328125,
+    "batches": 8,
+    "tokens": 512
+  },
+  "source_generation_quality": {
+    "count": 4,
+    "exact_substring_rate": 0.0,
+    "avg_token_overlap_f1": 0.050122749590834695,
+    "avg_expected_token_recall": 0.06527777777777777,
+    "records": [
+      {
+        "id": "qa-0003-training",
+        "category": "training",
+        "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+        "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+        "generated": "..",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 0,
+          "expected_tokens": 23,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0004-validation",
+        "category": "validation",
+        "prompt": "Why should longer Project N training use held-out validation?",
+        "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+        "generated": "...... the.......... the. the... the. the the the the the the the",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 11,
+          "expected_tokens": 18,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0008-vram",
+        "category": "vram",
+        "prompt": "What is the Project N consumer-GPU memory target?",
+        "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+        "generated": "the the the the the the the the the the the the the the the the the the the the the the the the the is will the the the the will",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.11538461538461538,
+          "expected_token_recall": 0.15,
+          "generated_tokens": 32,
+          "expected_tokens": 20,
+          "overlap_tokens": 3
+        }
+      },
+      {
+        "id": "qa-0009-architecture",
+        "category": "architecture",
+        "prompt": "Why did Project N stop trying full ternary everything for now?",
+        "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+        "generated": ".. the the the the the the the the the the the the the the the the the the the the the the the will will the the will will.",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0851063829787234,
+          "expected_token_recall": 0.1111111111111111,
+          "generated_tokens": 29,
+          "expected_tokens": 17,
+          "overlap_tokens": 2
+        }
+      }
+    ]
+  },
+  "reloaded_packed_lambda1": {
+    "loss": 10.41357958316803,
+    "perplexity": 33308.90234375,
+    "batches": 8,
+    "tokens": 512
+  },
+  "reloaded_generation_quality": {
+    "count": 4,
+    "exact_substring_rate": 0.0,
+    "avg_token_overlap_f1": 0.029411764705882353,
+    "avg_expected_token_recall": 0.0375,
+    "records": [
+      {
+        "id": "qa-0003-training",
+        "category": "training",
+        "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+        "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+        "generated": "..",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 0,
+          "expected_tokens": 23,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0004-validation",
+        "category": "validation",
+        "prompt": "Why should longer Project N training use held-out validation?",
+        "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+        "generated": "................................",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 0,
+          "expected_tokens": 18,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0008-vram",
+        "category": "vram",
+        "prompt": "What is the Project N consumer-GPU memory target?",
+        "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+        "generated": "the the the the the the the the the the the the the the the the, the the the the the the the the the the the the the the is",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.11764705882352941,
+          "expected_token_recall": 0.15,
+          "generated_tokens": 31,
+          "expected_tokens": 20,
+          "overlap_tokens": 3
+        }
+      },
+      {
+        "id": "qa-0009-architecture",
+        "category": "architecture",
+        "prompt": "Why did Project N stop trying full ternary everything for now?",
+        "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+        "generated": "................................",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 0,
+          "expected_tokens": 17,
+          "overlap_tokens": 0
+        }
+      }
+    ]
+  },
+  "e8_embedding_damage": null,
+  "loss_delta": 0.0063629150390625,
+  "training": {
+    "steps": 56,
+    "schedule": "full-ternary",
+    "eval_checkpoint_every": 28,
+    "restore_best_checkpoint": true,
+    "restored_best_checkpoint": true,
+    "checkpoint_selection": "generation",
+    "train_objective": "qa-sft",
+    "distill_weight": 0.0,
+    "distill_temperature": 2.0,
+    "distill_teacher_mode": "cached-lambda0",
+    "cached_teacher_rows": 0,
+    "eval_checkpoints": [
+      {
+        "step": 28,
+        "loss": 9.937983632087708,
+        "perplexity": 20701.95703125,
+        "batches": 8,
+        "tokens": 512,
+        "zero_shot_loss_delta": 8.393655061721802,
+        "trained_loss_delta": 4.12248682975769,
+        "zero_shot_regressed_vs_reference": true,
+        "trained_beats_zero_shot": true,
+        "trained_beats_reference": false,
+        "recovered_zero_shot_regression_fraction": 0.5088567734266604,
+        "generation_quality": {
+          "count": 4,
+          "exact_substring_rate": 0.0,
+          "avg_token_overlap_f1": 0.0,
+          "avg_expected_token_recall": 0.0,
+          "records": [
+            {
+              "id": "qa-0002-training",
+              "category": "training",
+              "prompt": "Why does Project N use block cycling during Qwen recovery?",
+              "expected": "Block cycling trains one layer block at a time so optimizer state stays bounded under the 6GB VRAM target.",
+              "generated": "............. is................ is is",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 3,
+                "expected_tokens": 19,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0007-packing",
+              "category": "packing",
+              "prompt": "How should E8 embedding compression be tested in the current plan?",
+              "expected": "E8 embedding compression should be added as a separate artifact and compared against the projection-only packed model to measure its added damage.",
+              "generated": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 0,
+                "expected_tokens": 23,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0012-evaluation",
+              "category": "evaluation",
+              "prompt": "What does recovery above 70 percent mean in the Qwen smoke reports?",
+              "expected": "It means the trained lambda 1 loss recovered more than 70 percent of the zero-shot ternary regression against the lambda 0 reference.",
+              "generated": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 0,
+                "expected_tokens": 23,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0017-objective",
+              "category": "objective",
+              "prompt": "What should happen before longer training is trusted?",
+              "expected": "Longer training should only run with explicit held-out validation, eval checkpoint selection, and best-checkpoint restore.",
+              "generated": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 0,
+                "expected_tokens": 17,
+                "overlap_tokens": 0
+              }
+            }
+          ]
+        },
+        "generation_selection_score": 0.0
+      },
+      {
+        "step": 56,
+        "loss": 10.407216668128967,
+        "perplexity": 33097.6328125,
+        "batches": 8,
+        "tokens": 512,
+        "zero_shot_loss_delta": 8.393655061721802,
+        "trained_loss_delta": 4.59171986579895,
+        "zero_shot_regressed_vs_reference": true,
+        "trained_beats_zero_shot": true,
+        "trained_beats_reference": false,
+        "recovered_zero_shot_regression_fraction": 0.45295347115955414,
+        "generation_quality": {
+          "count": 4,
+          "exact_substring_rate": 0.0,
+          "avg_token_overlap_f1": 0.00980392156862745,
+          "avg_expected_token_recall": 0.010869565217391304,
+          "records": [
+            {
+              "id": "qa-0002-training",
+              "category": "training",
+              "prompt": "Why does Project N use block cycling during Qwen recovery?",
+              "expected": "Block cycling trains one layer block at a time so optimizer state stays bounded under the 6GB VRAM target.",
+              "generated": "................................",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 0,
+                "expected_tokens": 19,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0007-packing",
+              "category": "packing",
+              "prompt": "How should E8 embedding compression be tested in the current plan?",
+              "expected": "E8 embedding compression should be added as a separate artifact and compared against the projection-only packed model to measure its added damage.",
+              "generated": "... the the the the the the the the the the the the the the the the the the the the the the the the the the the the.",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0392156862745098,
+                "expected_token_recall": 0.043478260869565216,
+                "generated_tokens": 28,
+                "expected_tokens": 23,
+                "overlap_tokens": 1
+              }
+            },
+            {
+              "id": "qa-0012-evaluation",
+              "category": "evaluation",
+              "prompt": "What does recovery above 70 percent mean in the Qwen smoke reports?",
+              "expected": "It means the trained lambda 1 loss recovered more than 70 percent of the zero-shot ternary regression against the lambda 0 reference.",
+              "generated": "...",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 0,
+                "expected_tokens": 23,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0017-objective",
+              "category": "objective",
+              "prompt": "What should happen before longer training is trusted?",
+              "expected": "Longer training should only run with explicit held-out validation, eval checkpoint selection, and best-checkpoint restore.",
+              "generated": "..",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 0,
+                "expected_tokens": 17,
+                "overlap_tokens": 0
+              }
+            }
+          ]
+        },
+        "generation_selection_score": 0.020673486786018755
+      }
+    ],
+    "best_eval_checkpoint": {
+      "step": 56,
+      "loss": 10.407216668128967,
+      "perplexity": 33097.6328125,
+      "batches": 8,
+      "tokens": 512,
+      "zero_shot_loss_delta": 8.393655061721802,
+      "trained_loss_delta": 4.59171986579895,
+      "zero_shot_regressed_vs_reference": true,
+      "trained_beats_zero_shot": true,
+      "trained_beats_reference": false,
+      "recovered_zero_shot_regression_fraction": 0.45295347115955414,
+      "generation_quality": {
+        "count": 4,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.00980392156862745,
+        "avg_expected_token_recall": 0.010869565217391304,
+        "records": [
+          {
+            "id": "qa-0002-training",
+            "category": "training",
+            "prompt": "Why does Project N use block cycling during Qwen recovery?",
+            "expected": "Block cycling trains one layer block at a time so optimizer state stays bounded under the 6GB VRAM target.",
+            "generated": "................................",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 0,
+              "expected_tokens": 19,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0007-packing",
+            "category": "packing",
+            "prompt": "How should E8 embedding compression be tested in the current plan?",
+            "expected": "E8 embedding compression should be added as a separate artifact and compared against the projection-only packed model to measure its added damage.",
+            "generated": "... the the the the the the the the the the the the the the the the the the the the the the the the the the the the.",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0392156862745098,
+              "expected_token_recall": 0.043478260869565216,
+              "generated_tokens": 28,
+              "expected_tokens": 23,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0012-evaluation",
+            "category": "evaluation",
+            "prompt": "What does recovery above 70 percent mean in the Qwen smoke reports?",
+            "expected": "It means the trained lambda 1 loss recovered more than 70 percent of the zero-shot ternary regression against the lambda 0 reference.",
+            "generated": "...",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 0,
+              "expected_tokens": 23,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0017-objective",
+            "category": "objective",
+            "prompt": "What should happen before longer training is trusted?",
+            "expected": "Longer training should only run with explicit held-out validation, eval checkpoint selection, and best-checkpoint restore.",
+            "generated": "..",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 0,
+              "expected_tokens": 17,
+              "overlap_tokens": 0
+            }
+          }
+        ]
+      },
+      "generation_selection_score": 0.020673486786018755
+    },
+    "elapsed_seconds": 51.16705949998868,
+    "losses": [
+      13.60767936706543,
+      13.587176322937012,
+      13.863395690917969,
+      12.4700345993042,
+      10.032899856567383,
+      10.320987701416016,
+      9.378486633300781,
+      9.150322914123535,
+      8.591390609741211,
+      9.1245756149292,
+      8.410673141479492,
+      8.766042709350586,
+      8.049663543701172,
+      8.673603057861328,
+      7.904816627502441,
+      8.646709442138672,
+      7.773152828216553,
+      8.711965560913086,
+      7.687541961669922,
+      8.516151428222656,
+      7.340177059173584,
+      8.091988563537598,
+      6.9938154220581055,
+      7.9362945556640625,
+      6.842031955718994,
+      7.873348236083984,
+      6.691232204437256,
+      7.635237693786621,
+      6.232635498046875,
+      7.345125198364258,
+      5.8784379959106445,
+      6.5840277671813965,
+      5.627780914306641,
+      6.923614025115967,
+      5.55728006362915,
+      6.267470359802246,
+      5.546571731567383,
+      6.754633903503418,
+      5.4398393630981445,
+      6.2008233070373535,
+      5.4098405838012695,
+      6.833576202392578,
+      5.284905910491943,
+      6.08859395980835,
+      5.700328350067139,
+      6.888201713562012,
+      5.8348894119262695,
+      6.229339122772217,
+      5.640156269073486,
+      6.9524102210998535,
+      5.826828956604004,
+      5.882940292358398,
+      5.291087627410889,
+      6.730585098266602,
+      5.843967437744141,
+      6.201521873474121
+    ],
+    "task_losses": [
+      13.60767936706543,
+      13.587176322937012,
+      13.863395690917969,
+      12.4700345993042,
+      10.032899856567383,
+      10.320987701416016,
+      9.378486633300781,
+      9.150322914123535,
+      8.591390609741211,
+      9.1245756149292,
+      8.410673141479492,
+      8.766042709350586,
+      8.049663543701172,
+      8.673603057861328,
+      7.904816627502441,
+      8.646709442138672,
+      7.773152828216553,
+      8.711965560913086,
+      7.687541961669922,
+      8.516151428222656,
+      7.340177059173584,
+      8.091988563537598,
+      6.9938154220581055,
+      7.9362945556640625,
+      6.842031955718994,
+      7.873348236083984,
+      6.691232204437256,
+      7.635237693786621,
+      6.232635498046875,
+      7.345125198364258,
+      5.8784379959106445,
+      6.5840277671813965,
+      5.627780914306641,
+      6.923614025115967,
+      5.55728006362915,
+      6.267470359802246,
+      5.546571731567383,
+      6.754633903503418,
+      5.4398393630981445,
+      6.2008233070373535,
+      5.4098405838012695,
+      6.833576202392578,
+      5.284905910491943,
+      6.08859395980835,
+      5.700328350067139,
+      6.888201713562012,
+      5.8348894119262695,
+      6.229339122772217,
+      5.640156269073486,
+      6.9524102210998535,
+      5.826828956604004,
+      5.882940292358398,
+      5.291087627410889,
+      6.730585098266602,
+      5.843967437744141,
+      6.201521873474121
+    ],
+    "distill_losses": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "final_loss": 6.201521873474121,
+    "final_task_loss": 6.201521873474121,
+    "final_distill_loss": 0.0,
+    "batch_indices_seen": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        14,
+        15
+      ]
+    ],
+    "optimizer_state_entries": 5
+  },
+  "source_peak": {
+    "allocated_mb": 1225.2275390625,
+    "reserved_mb": 2162.0,
+    "peak_allocated_mb": 1933.1171875,
+    "peak_reserved_mb": 2162.0
+  },
+  "reload_peak": {
+    "allocated_mb": 1288.2275390625,
+    "reserved_mb": 2500.0,
+    "peak_allocated_mb": 2426.5498046875,
+    "peak_reserved_mb": 2500.0
+  }
+}
