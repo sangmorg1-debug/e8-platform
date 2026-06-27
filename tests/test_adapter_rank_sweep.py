@@ -19,7 +19,7 @@ from neuro_symbolic import (
     set_bitlinear_lambda,
     swap_linear_to_bitlinear,
 )
-from examples.qwen_adapter_rank_sweep import _extract_sweep_row, _run_args
+from examples.qwen_adapter_rank_sweep import NF4_BASELINE, _extract_sweep_row, _run_args
 
 
 # ---------------------------------------------------------------------------
@@ -187,3 +187,9 @@ def test_extract_sweep_row_includes_sweep_axes_and_nf4_result():
     assert row["held_out_expected_token_recall"] == 0.3333
     assert row["peak_allocated_mb"] == 900.0
     assert row["beats_nf4_f1"] is True
+
+
+def test_nf4_baseline_tracks_v3_validation_baseline():
+    """NF4 target should match the 12-record v3 baseline artifact."""
+    assert NF4_BASELINE["held_out_token_f1"] == 0.1562
+    assert NF4_BASELINE["peak_allocated_mb"] == 967.23

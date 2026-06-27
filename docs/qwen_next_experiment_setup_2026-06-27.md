@@ -57,7 +57,7 @@ Complete rewrite.  The sweep now supports three independent axes:
 
 All combinations are run as a cross-product: families x lrs x ranks.
 
-New per-row field: `beats_nf4_f1` (True/False vs 0.1679 NF4 baseline).
+New per-row field: `beats_nf4_f1` (True/False vs the recorded NF4 baseline).
 The comparison table header shows the NF4 target explicitly.
 The NF4 baseline constants are recorded in `NF4_BASELINE` at module level.
 The summary JSON includes `nf4_baseline` for auditability.
@@ -87,7 +87,7 @@ This runs 6 cells (1 rank x 3 lrs x 2 families) and stops any cell that
 does not reach generation score 0.05 after the first eval checkpoint, saving
 GPU time on collapsed runs.
 
-Target to beat in each cell: held-out token F1 >= 0.1679 at VRAM <= 967 MB.
+Target to beat in each cell: held-out token F1 >= 0.1562 at VRAM <= 967 MB.
 
 ## Verification
 

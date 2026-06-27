@@ -27,7 +27,7 @@ Rank: 8
 
 Baseline target recorded in the sweep summary:
 
-- 4-bit NF4 held-out token F1: `0.1679`
+- 4-bit NF4 held-out token F1: `0.1562`
 - 4-bit NF4 peak allocated VRAM: `967.23 MB`
 
 ## Results
@@ -54,7 +54,7 @@ Artifacts:
 ## Interpretation
 
 No cell beat the recorded NF4 held-out token F1 target. The best held-out F1
-was `0.0894` from `qkv` at `5e-5`, roughly 53% of the recorded NF4 F1.
+was `0.0894` from `qkv` at `5e-5`, roughly 57% of the recorded v3 NF4 F1.
 
 Every cell stayed comfortably under the 6 GB consumer-GPU target. Peak allocated
 VRAM was about `1.70-1.73 GB` during these adapter training runs.

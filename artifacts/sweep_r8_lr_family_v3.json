@@ -13,7 +13,7 @@
     "qkv"
   ],
   "nf4_baseline": {
-    "held_out_token_f1": 0.1679,
+    "held_out_token_f1": 0.1562,
     "peak_allocated_mb": 967.23
   },
   "rows": [

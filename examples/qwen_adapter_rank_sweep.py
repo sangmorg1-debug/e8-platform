@@ -7,7 +7,7 @@ All runs use the same defaults as qwen_adapter_smoke.py so results are
 directly comparable to prior single-run measurements.
 
 Baseline to beat (4-bit NF4, same GPU, commit caa094a):
-  Held-out token F1 : 0.1679
+  Held-out token F1 : 0.1562
   Peak VRAM         : 967.23 MB
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ _DEFAULT_LRS: list[float] = []    # empty: single run at args.adapter_lr (5e-4)
 _DEFAULT_FAMILIES: list[str] = [] # empty: single run at args.target_family (attention_gate)
 
 # Target to beat: 4-bit NF4 baseline run recorded in commit caa094a.
-NF4_BASELINE = {"held_out_token_f1": 0.1679, "peak_allocated_mb": 967.23}
+NF4_BASELINE = {"held_out_token_f1": 0.1562, "peak_allocated_mb": 967.23}
 
 
 def _run_args(

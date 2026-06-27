@@ -1,10 +1,10 @@
-# Qwen Post-Sweep Tooling Hardening — 2026-06-27 (session 4)
+# Qwen Post-Sweep Tooling Hardening - 2026-06-27 (session 4)
 
 ## Context
 
 Following the 6-cell targeted adapter sweep (commit e31ab1e), which showed:
 
-- Best compressed-adapter held-out F1: 0.0894 (qkv / 5e-5), vs NF4 target 0.1679
+- Best compressed-adapter held-out F1: 0.0894 (qkv / 5e-5), vs prior NF4 target 0.1679
 - `attention_gate` at high LR recovers validation loss but collapses generation
 - `qkv` at low LR gives the most word-like outputs but low recovery
 
@@ -18,17 +18,17 @@ Three tooling changes prepare for the next experiment pass:
 
 ### examples/qwen_baseline_compare.py
 
-- `--corpus-jsonl` default: v1 → v3
-- `--generation-split` default: test → validation (covers the 8 natural held-out QA rows)
-- `--generation-records` default: 4 → 12 (covers full natural val + engineering val)
+- `--corpus-jsonl` default: v1 -> v3
+- `--generation-split` default: test -> validation (covers the 8 natural held-out QA rows)
+- `--generation-records` default: 4 -> 12 (covers full natural val + engineering val)
 
 ### examples/qwen_adapter_smoke.py
 
-- `--generation-records` default: 4 → 12
-- `--checkpoint-generation-records` default: 4 → 12
+- `--generation-records` default: 4 -> 12
+- `--checkpoint-generation-records` default: 4 -> 12
 
 This means every checkpoint selection decision and every final eval now
-samples 12 records instead of 4, making F1 differences 3× more stable.
+samples 12 records instead of 4, making F1 differences 3x more stable.
 
 ### examples/qwen_vram_smoke.py (TARGET_FAMILIES)
 
@@ -67,5 +67,5 @@ python examples\qwen_adapter_rank_sweep.py `
   --json-out artifacts\sweep_r8_intermediate_family_v3.json
 ```
 
-This is 6 cells (1 rank × 2 LRs × 3 families). The early-stop gate cuts
+This is 6 cells (1 rank x 2 LRs x 3 families). The early-stop gate cuts
 any cell that does not reach generation score 0.05 after the first eval.
