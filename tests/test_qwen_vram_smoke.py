@@ -318,10 +318,41 @@ def test_evaluate_lambda_curve_reports_recovery_at_multiple_lambdas():
     assert curve[2]["recovered_zero_shot_regression_fraction"] == 0.0
 
 
+def test_distillation_loss_matches_teacher_with_temperature_scaling():
+    from examples.qwen_vram_smoke import distillation_loss
+
+    student_logits = torch.tensor([[[2.0, 0.0], [0.0, 2.0]]])
+    teacher_logits = torch.tensor([[[0.0, 2.0], [2.0, 0.0]]])
+
+    loss = distillation_loss(student_logits, teacher_logits, temperature=2.0)
+
+    per_token = torch.nn.functional.kl_div(
+        torch.nn.functional.log_softmax(student_logits / 2.0, dim=-1),
+        torch.nn.functional.softmax(teacher_logits / 2.0, dim=-1),
+        reduction="none",
+    ).sum(dim=-1)
+    expected = per_token.mean() * 4.0
+    assert torch.allclose(loss, expected)
+
+
+def test_distillation_loss_rejects_non_positive_temperature():
+    from examples.qwen_vram_smoke import distillation_loss
+
+    try:
+        distillation_loss(torch.zeros(1, 1, 2), torch.zeros(1, 1, 2), temperature=0.0)
+    except ValueError as exc:
+        assert "temperature" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
 def test_parse_sweep_recipe_reads_overrides_and_defaults():
     from examples.qwen_vram_smoke import parse_sweep_recipe
 
-    recipe = parse_sweep_recipe("cosine28:schedule=cosine,steps=28,lr=0.0001,inactive_lr=0,batch_size=2")
+    recipe = parse_sweep_recipe(
+        "cosine28:schedule=cosine,steps=28,lr=0.0001,inactive_lr=0,batch_size=2,"
+        "distill_weight=0.25,distill_temperature=2"
+    )
 
     assert recipe["name"] == "cosine28"
     assert recipe["schedule"] == "cosine"
@@ -329,6 +360,8 @@ def test_parse_sweep_recipe_reads_overrides_and_defaults():
     assert recipe["lr"] == 0.0001
     assert recipe["inactive_lr"] == 0.0
     assert recipe["batch_size"] == 2
+    assert recipe["distill_weight"] == 0.25
+    assert recipe["distill_temperature"] == 2.0
 
 
 def test_parser_accepts_sweep_mode_and_eval_lambdas():
@@ -348,6 +381,10 @@ def test_parser_accepts_sweep_mode_and_eval_lambdas():
         "--eval-checkpoint-every",
         "28",
         "--restore-best-checkpoint",
+        "--distill-weight",
+        "0.4",
+        "--distill-temperature",
+        "3",
         "--sweep-recipe",
         "hold56:schedule=ramp-then-hold,steps=56",
     ])
@@ -359,4 +396,6 @@ def test_parser_accepts_sweep_mode_and_eval_lambdas():
     assert args.target_family == "mlp"
     assert args.eval_checkpoint_every == 28
     assert args.restore_best_checkpoint is True
+    assert args.distill_weight == 0.4
+    assert args.distill_temperature == 3.0
     assert args.sweep_recipe == ["hold56:schedule=ramp-then-hold,steps=56"]

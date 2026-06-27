@@ -1,0 +1,3194 @@
+{
+  "mode": "sweep",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "quality_text": "scratch_inputs.txt",
+  "eval_lambdas": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "recovery_target": 0.7,
+  "budget_mb": 6144.0,
+  "summary": [
+    {
+      "name": "all_tokenmean_distill2",
+      "dtype": "bfloat16",
+      "schedule": "full-ternary",
+      "scaling_mode": "mean",
+      "target_family": "all",
+      "steps": 112,
+      "lr": 0.0002,
+      "inactive_lr": 0.0,
+      "distill_weight": 2.0,
+      "distill_temperature": 2.0,
+      "lambda_1_loss": 8.990999937057495,
+      "recovery_at_lambda_1": 0.6680357262023103,
+      "peak_allocated_mb": 1463.47412109375,
+      "under_budget": true,
+      "target_met": false
+    },
+    {
+      "name": "all_tokenmean_distill4",
+      "dtype": "bfloat16",
+      "schedule": "full-ternary",
+      "scaling_mode": "mean",
+      "target_family": "all",
+      "steps": 112,
+      "lr": 0.0002,
+      "inactive_lr": 0.0,
+      "distill_weight": 4.0,
+      "distill_temperature": 2.0,
+      "lambda_1_loss": 9.389692783355713,
+      "recovery_at_lambda_1": 0.6298122559823381,
+      "peak_allocated_mb": 1463.47412109375,
+      "under_budget": true,
+      "target_met": false
+    },
+    {
+      "name": "all_tokenmean_distill8",
+      "dtype": "bfloat16",
+      "schedule": "full-ternary",
+      "scaling_mode": "mean",
+      "target_family": "all",
+      "steps": 112,
+      "lr": 0.0002,
+      "inactive_lr": 0.0,
+      "distill_weight": 8.0,
+      "distill_temperature": 2.0,
+      "lambda_1_loss": 8.933382272720337,
+      "recovery_at_lambda_1": 0.6735596454232948,
+      "peak_allocated_mb": 1463.47412109375,
+      "under_budget": true,
+      "target_met": false
+    }
+  ],
+  "best": {
+    "name": "all_tokenmean_distill8",
+    "dtype": "bfloat16",
+    "schedule": "full-ternary",
+    "scaling_mode": "mean",
+    "target_family": "all",
+    "steps": 112,
+    "lr": 0.0002,
+    "inactive_lr": 0.0,
+    "distill_weight": 8.0,
+    "distill_temperature": 2.0,
+    "lambda_1_loss": 8.933382272720337,
+    "recovery_at_lambda_1": 0.6735596454232948,
+    "peak_allocated_mb": 1463.47412109375,
+    "under_budget": true,
+    "target_met": false
+  },
+  "reports": [
+    {
+      "recipe": {
+        "name": "all_tokenmean_distill2",
+        "distill_weight": 2.0,
+        "distill_temperature": 2.0,
+        "steps": 112,
+        "lr": 0.0002,
+        "inactive_lr": 0.0,
+        "lambda_start": 1.0,
+        "lambda_end": 1.0,
+        "schedule": "full-ternary"
+      },
+      "report": {
+        "mode": "quality-smoke",
+        "model_name": "Qwen/Qwen3-0.6B",
+        "device": "cuda:0",
+        "dtype": "bfloat16",
+        "use_checkpoint": true,
+        "batch_size": 2,
+        "seq_len": 32,
+        "schedule": "full-ternary",
+        "scaling_mode": "mean",
+        "target_family": "all",
+        "target_modules": [
+          "down_proj",
+          "gate_proj",
+          "k_proj",
+          "o_proj",
+          "q_proj",
+          "up_proj",
+          "v_proj"
+        ],
+        "quality_split": "interleaved",
+        "train_batches": 16,
+        "eval_batches": 4,
+        "lr": 0.0002,
+        "inactive_lr": 0.0,
+        "distill_weight": 2.0,
+        "distill_temperature": 2.0,
+        "lambda_start": 1.0,
+        "lambda_end": 1.0,
+        "budget_mb": 6144.0,
+        "under_budget": true,
+        "setup": {
+          "swapped_modules": 196,
+          "blocks": 28,
+          "total_parameters": 596049920,
+          "trainable_parameters": 440401920,
+          "trainable_parameter_tensors": 196
+        },
+        "reference_lambda0": {
+          "loss": 5.52842104434967,
+          "perplexity": 251.74606323242188,
+          "batches": 4,
+          "tokens": 128
+        },
+        "zero_shot_lambda1": {
+          "loss": 15.958997964859009,
+          "perplexity": 8529128.0,
+          "batches": 4,
+          "tokens": 128
+        },
+        "trained_lambda_end": {
+          "loss": 8.990999937057495,
+          "perplexity": 8030.48486328125,
+          "batches": 4,
+          "tokens": 128
+        },
+        "lambda_curve": [
+          {
+            "lambda": 0.0,
+            "loss": 5.568037629127502,
+            "perplexity": 261.9195861816406,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 0.03961658477783203,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.9962018798116589
+          },
+          {
+            "lambda": 0.25,
+            "loss": 5.820135593414307,
+            "perplexity": 337.0177307128906,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 0.29171454906463623,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.9720327503178615
+          },
+          {
+            "lambda": 0.5,
+            "loss": 7.216618180274963,
+            "perplexity": 1361.87548828125,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 1.688197135925293,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.8381492079689437
+          },
+          {
+            "lambda": 0.75,
+            "loss": 10.020036458969116,
+            "perplexity": 22472.25390625,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 4.491615414619446,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.5693799634622594
+          },
+          {
+            "lambda": 1.0,
+            "loss": 8.990999937057495,
+            "perplexity": 8030.48486328125,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 3.4625788927078247,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.6680357262023103
+          }
+        ],
+        "quality": {
+          "zero_shot_loss_delta": 10.430576920509338,
+          "trained_loss_delta": 3.4625788927078247,
+          "zero_shot_regressed_vs_reference": true,
+          "trained_beats_zero_shot": true,
+          "trained_beats_reference": false,
+          "recovered_zero_shot_regression_fraction": 0.6680357262023103
+        },
+        "training": {
+          "steps": 112,
+          "schedule": "full-ternary",
+          "eval_checkpoint_every": 28,
+          "restore_best_checkpoint": true,
+          "restored_best_checkpoint": true,
+          "distill_weight": 2.0,
+          "distill_temperature": 2.0,
+          "eval_checkpoints": [
+            {
+              "step": 28,
+              "loss": 9.707799196243286,
+              "perplexity": 16445.365234375,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 4.179378151893616,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.5993147662162553
+            },
+            {
+              "step": 56,
+              "loss": 10.880324125289917,
+              "perplexity": 53120.828125,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 5.351903080940247,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.48690248662881186
+            },
+            {
+              "step": 84,
+              "loss": 8.990999937057495,
+              "perplexity": 8030.48486328125,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 3.4625788927078247,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.6680357262023103
+            },
+            {
+              "step": 112,
+              "loss": 9.151171684265137,
+              "perplexity": 9425.4775390625,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 3.6227506399154663,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.6526797446081666
+            }
+          ],
+          "best_eval_checkpoint": {
+            "step": 84,
+            "loss": 8.990999937057495,
+            "perplexity": 8030.48486328125,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 3.4625788927078247,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.6680357262023103
+          },
+          "elapsed_seconds": 113.52219640000112,
+          "losses": [
+            41.24893569946289,
+            35.69837188720703,
+            38.88821792602539,
+            33.538429260253906,
+            36.13629150390625,
+            32.44270324707031,
+            29.696998596191406,
+            31.859107971191406,
+            32.274078369140625,
+            27.011234283447266,
+            28.245006561279297,
+            24.572669982910156,
+            25.573246002197266,
+            23.151874542236328,
+            23.15613555908203,
+            27.2979679107666,
+            27.225383758544922,
+            22.028209686279297,
+            24.649520874023438,
+            19.053329467773438,
+            20.316381454467773,
+            19.15671157836914,
+            25.012767791748047,
+            21.39486312866211,
+            21.85331916809082,
+            20.23820686340332,
+            17.82303237915039,
+            15.404802322387695,
+            16.90172576904297,
+            16.737529754638672,
+            16.1478328704834,
+            18.669700622558594,
+            19.10711669921875,
+            16.271991729736328,
+            16.731876373291016,
+            13.882036209106445,
+            21.175119400024414,
+            16.281177520751953,
+            15.473191261291504,
+            18.97709083557129,
+            18.774845123291016,
+            16.566814422607422,
+            16.710418701171875,
+            14.33593463897705,
+            18.122966766357422,
+            15.949358940124512,
+            18.417312622070312,
+            17.64706802368164,
+            19.30443000793457,
+            16.197874069213867,
+            16.370010375976562,
+            14.073734283447266,
+            17.43093490600586,
+            16.81287956237793,
+            16.291263580322266,
+            17.141124725341797,
+            21.568668365478516,
+            19.081283569335938,
+            18.357772827148438,
+            17.873079299926758,
+            18.232711791992188,
+            16.678890228271484,
+            15.305118560791016,
+            17.715709686279297,
+            21.991361618041992,
+            17.393199920654297,
+            15.62755298614502,
+            14.827947616577148,
+            17.242202758789062,
+            16.144344329833984,
+            14.326971054077148,
+            16.872093200683594,
+            18.457275390625,
+            15.250852584838867,
+            15.769929885864258,
+            13.977424621582031,
+            15.650691032409668,
+            16.04659652709961,
+            14.550430297851562,
+            16.93994140625,
+            16.97209930419922,
+            15.289880752563477,
+            15.19418716430664,
+            13.764799118041992,
+            14.875269889831543,
+            14.616302490234375,
+            13.594411849975586,
+            16.17469596862793,
+            16.055952072143555,
+            13.479608535766602,
+            13.168254852294922,
+            12.23458480834961,
+            14.289674758911133,
+            14.101264953613281,
+            12.914325714111328,
+            15.245789527893066,
+            16.52037811279297,
+            12.62881851196289,
+            12.565893173217773,
+            11.905628204345703,
+            13.912723541259766,
+            13.820368766784668,
+            13.122215270996094,
+            15.043660163879395,
+            15.174135208129883,
+            12.407431602478027,
+            13.381604194641113,
+            12.164857864379883,
+            14.289986610412598,
+            15.164730072021484,
+            12.749521255493164,
+            16.091821670532227
+          ],
+          "task_losses": [
+            15.998934745788574,
+            14.573371887207031,
+            15.26321792602539,
+            13.663431167602539,
+            15.011289596557617,
+            13.942702293395996,
+            13.071999549865723,
+            12.484108924865723,
+            12.774077415466309,
+            11.261235237121582,
+            10.620006561279297,
+            10.072670936584473,
+            11.073246002197266,
+            10.151873588562012,
+            10.218635559082031,
+            10.547967910766602,
+            11.225383758544922,
+            9.65320873260498,
+            9.712019920349121,
+            8.053330421447754,
+            9.503881454467773,
+            9.03171157836914,
+            10.637767791748047,
+            8.894862174987793,
+            9.35331916809082,
+            9.23820686340332,
+            7.760531902313232,
+            7.1548027992248535,
+            8.339225769042969,
+            8.675028800964355,
+            8.522832870483398,
+            8.044699668884277,
+            8.607117652893066,
+            8.146992683410645,
+            7.419377326965332,
+            6.413286209106445,
+            9.800119400024414,
+            8.49992847442627,
+            8.160691261291504,
+            8.352090835571289,
+            8.649845123291016,
+            7.94181489944458,
+            7.522919654846191,
+            6.710934638977051,
+            8.810467720031738,
+            8.199358940124512,
+            8.854813575744629,
+            7.834568500518799,
+            8.86693000793457,
+            7.760374546051025,
+            7.182510852813721,
+            6.761234760284424,
+            8.493433952331543,
+            8.43787956237793,
+            8.041264533996582,
+            7.578625679016113,
+            10.5686674118042,
+            9.206282615661621,
+            8.982773780822754,
+            8.560579299926758,
+            9.420210838317871,
+            8.8038911819458,
+            7.898868083953857,
+            7.465709209442139,
+            10.616361618041992,
+            8.64319896697998,
+            7.5025529861450195,
+            7.202948093414307,
+            8.054703712463379,
+            8.488093376159668,
+            7.389471054077148,
+            7.4345927238464355,
+            8.894776344299316,
+            7.813353061676025,
+            7.207429885864258,
+            6.9461750984191895,
+            7.588191032409668,
+            8.390345573425293,
+            7.5504302978515625,
+            7.377440929412842,
+            8.222098350524902,
+            7.539880275726318,
+            7.287936687469482,
+            6.70229959487915,
+            7.437769889831543,
+            8.053802490234375,
+            7.625662326812744,
+            7.4246954917907715,
+            7.8684515953063965,
+            7.042108535766602,
+            6.543254852294922,
+            6.109585285186768,
+            7.695925235748291,
+            7.882514476776123,
+            7.195576190948486,
+            7.058289527893066,
+            7.270378589630127,
+            6.410068988800049,
+            6.222143650054932,
+            5.780628681182861,
+            7.412724018096924,
+            7.726618766784668,
+            7.1534647941589355,
+            6.9811601638793945,
+            7.111635208129883,
+            6.219931602478027,
+            6.444104194641113,
+            6.071107387542725,
+            7.414986610412598,
+            8.039730072021484,
+            7.062021255493164,
+            7.404321670532227
+          ],
+          "distill_losses": [
+            12.625,
+            10.5625,
+            11.8125,
+            9.9375,
+            10.5625,
+            9.25,
+            8.3125,
+            9.6875,
+            9.75,
+            7.875,
+            8.8125,
+            7.25,
+            7.25,
+            6.5,
+            6.46875,
+            8.375,
+            8.0,
+            6.1875,
+            7.46875,
+            5.5,
+            5.40625,
+            5.0625,
+            7.1875,
+            6.25,
+            6.25,
+            5.5,
+            5.03125,
+            4.125,
+            4.28125,
+            4.03125,
+            3.8125,
+            5.3125,
+            5.25,
+            4.0625,
+            4.65625,
+            3.734375,
+            5.6875,
+            3.890625,
+            3.65625,
+            5.3125,
+            5.0625,
+            4.3125,
+            4.59375,
+            3.8125,
+            4.65625,
+            3.875,
+            4.78125,
+            4.90625,
+            5.21875,
+            4.21875,
+            4.59375,
+            3.65625,
+            4.46875,
+            4.1875,
+            4.125,
+            4.78125,
+            5.5,
+            4.9375,
+            4.6875,
+            4.65625,
+            4.40625,
+            3.9375,
+            3.703125,
+            5.125,
+            5.6875,
+            4.375,
+            4.0625,
+            3.8125,
+            4.59375,
+            3.828125,
+            3.46875,
+            4.71875,
+            4.78125,
+            3.71875,
+            4.28125,
+            3.515625,
+            4.03125,
+            3.828125,
+            3.5,
+            4.78125,
+            4.375,
+            3.875,
+            3.953125,
+            3.53125,
+            3.71875,
+            3.28125,
+            2.984375,
+            4.375,
+            4.09375,
+            3.21875,
+            3.3125,
+            3.0625,
+            3.296875,
+            3.109375,
+            2.859375,
+            4.09375,
+            4.625,
+            3.109375,
+            3.171875,
+            3.0625,
+            3.25,
+            3.046875,
+            2.984375,
+            4.03125,
+            4.03125,
+            3.09375,
+            3.46875,
+            3.046875,
+            3.4375,
+            3.5625,
+            2.84375,
+            4.34375
+          ],
+          "final_loss": 16.091821670532227,
+          "final_task_loss": 7.404321670532227,
+          "final_distill_loss": 4.34375,
+          "batch_indices_seen": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ]
+          ],
+          "optimizer_state_entries": 7
+        },
+        "after_load": {
+          "allocated_mb": 1136.8896484375,
+          "reserved_mb": 1160.0,
+          "peak_allocated_mb": 1136.8896484375,
+          "peak_reserved_mb": 1160.0
+        },
+        "after_setup": {
+          "allocated_mb": 1136.990234375,
+          "reserved_mb": 1180.0,
+          "peak_allocated_mb": 1154.990234375,
+          "peak_reserved_mb": 1180.0
+        },
+        "after_training": {
+          "allocated_mb": 1273.240234375,
+          "reserved_mb": 1560.0,
+          "peak_allocated_mb": 1463.47412109375,
+          "peak_reserved_mb": 1560.0
+        }
+      }
+    },
+    {
+      "recipe": {
+        "name": "all_tokenmean_distill4",
+        "distill_weight": 4.0,
+        "distill_temperature": 2.0,
+        "steps": 112,
+        "lr": 0.0002,
+        "inactive_lr": 0.0,
+        "lambda_start": 1.0,
+        "lambda_end": 1.0,
+        "schedule": "full-ternary"
+      },
+      "report": {
+        "mode": "quality-smoke",
+        "model_name": "Qwen/Qwen3-0.6B",
+        "device": "cuda:0",
+        "dtype": "bfloat16",
+        "use_checkpoint": true,
+        "batch_size": 2,
+        "seq_len": 32,
+        "schedule": "full-ternary",
+        "scaling_mode": "mean",
+        "target_family": "all",
+        "target_modules": [
+          "down_proj",
+          "gate_proj",
+          "k_proj",
+          "o_proj",
+          "q_proj",
+          "up_proj",
+          "v_proj"
+        ],
+        "quality_split": "interleaved",
+        "train_batches": 16,
+        "eval_batches": 4,
+        "lr": 0.0002,
+        "inactive_lr": 0.0,
+        "distill_weight": 4.0,
+        "distill_temperature": 2.0,
+        "lambda_start": 1.0,
+        "lambda_end": 1.0,
+        "budget_mb": 6144.0,
+        "under_budget": true,
+        "setup": {
+          "swapped_modules": 196,
+          "blocks": 28,
+          "total_parameters": 596049920,
+          "trainable_parameters": 440401920,
+          "trainable_parameter_tensors": 196
+        },
+        "reference_lambda0": {
+          "loss": 5.52842104434967,
+          "perplexity": 251.74606323242188,
+          "batches": 4,
+          "tokens": 128
+        },
+        "zero_shot_lambda1": {
+          "loss": 15.958997964859009,
+          "perplexity": 8529128.0,
+          "batches": 4,
+          "tokens": 128
+        },
+        "trained_lambda_end": {
+          "loss": 9.389692783355713,
+          "perplexity": 11964.4169921875,
+          "batches": 4,
+          "tokens": 128
+        },
+        "lambda_curve": [
+          {
+            "lambda": 0.0,
+            "loss": 5.511534929275513,
+            "perplexity": 247.5307159423828,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": -0.016886115074157715,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": true,
+            "recovered_zero_shot_regression_fraction": 1.0016189051864384
+          },
+          {
+            "lambda": 0.25,
+            "loss": 5.711077332496643,
+            "perplexity": 302.1964111328125,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 0.18265628814697266,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.9824883810800704
+          },
+          {
+            "lambda": 0.5,
+            "loss": 7.181767463684082,
+            "perplexity": 1315.2308349609375,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 1.6533464193344116,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.841490414966071
+          },
+          {
+            "lambda": 0.75,
+            "loss": 9.760547637939453,
+            "perplexity": 17336.123046875,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 4.232126593589783,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.5942576689820219
+          },
+          {
+            "lambda": 1.0,
+            "loss": 9.389692783355713,
+            "perplexity": 11964.4169921875,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 3.8612717390060425,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.6298122559823381
+          }
+        ],
+        "quality": {
+          "zero_shot_loss_delta": 10.430576920509338,
+          "trained_loss_delta": 3.8612717390060425,
+          "zero_shot_regressed_vs_reference": true,
+          "trained_beats_zero_shot": true,
+          "trained_beats_reference": false,
+          "recovered_zero_shot_regression_fraction": 0.6298122559823381
+        },
+        "training": {
+          "steps": 112,
+          "schedule": "full-ternary",
+          "eval_checkpoint_every": 28,
+          "restore_best_checkpoint": true,
+          "restored_best_checkpoint": true,
+          "distill_weight": 4.0,
+          "distill_temperature": 2.0,
+          "eval_checkpoints": [
+            {
+              "step": 28,
+              "loss": 9.624326705932617,
+              "perplexity": 15128.3642578125,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 4.095905661582947,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.6073174386424123
+            },
+            {
+              "step": 56,
+              "loss": 10.948768377304077,
+              "perplexity": 56883.95703125,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 5.420347332954407,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.4803406010748517
+            },
+            {
+              "step": 84,
+              "loss": 9.389692783355713,
+              "perplexity": 11964.4169921875,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 3.8612717390060425,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.6298122559823381
+            },
+            {
+              "step": 112,
+              "loss": 9.407962322235107,
+              "perplexity": 12185.0224609375,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 3.879541277885437,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.628060719224724
+            }
+          ],
+          "best_eval_checkpoint": {
+            "step": 84,
+            "loss": 9.389692783355713,
+            "perplexity": 11964.4169921875,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 3.8612717390060425,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.6298122559823381
+          },
+          "elapsed_seconds": 115.1838479999933,
+          "losses": [
+            66.49893188476562,
+            56.274356842041016,
+            61.838523864746094,
+            54.67057800292969,
+            57.80451965332031,
+            51.37607192993164,
+            47.71503448486328,
+            50.81512451171875,
+            51.319175720214844,
+            43.212406158447266,
+            44.420352935791016,
+            40.59339904785156,
+            40.20709991455078,
+            39.50121307373047,
+            36.84989547729492,
+            43.534088134765625,
+            45.695587158203125,
+            34.75244140625,
+            35.17898178100586,
+            30.907943725585938,
+            35.35676193237305,
+            32.88836669921875,
+            32.22034454345703,
+            34.41942596435547,
+            35.30949020385742,
+            28.02082633972168,
+            27.75254249572754,
+            24.468828201293945,
+            25.858579635620117,
+            25.433067321777344,
+            25.169641494750977,
+            29.3400936126709,
+            31.98265838623047,
+            24.833051681518555,
+            26.68585968017578,
+            21.547645568847656,
+            25.824237823486328,
+            24.840362548828125,
+            22.739757537841797,
+            28.020946502685547,
+            29.84419059753418,
+            23.26283073425293,
+            22.910842895507812,
+            23.49372673034668,
+            27.31915283203125,
+            26.574539184570312,
+            31.817811965942383,
+            27.32976722717285,
+            34.35279083251953,
+            24.40831756591797,
+            25.993131637573242,
+            22.05972671508789,
+            26.617694854736328,
+            27.225921630859375,
+            25.654273986816406,
+            26.80314826965332,
+            35.19995880126953,
+            29.59988784790039,
+            27.88977813720703,
+            27.69487953186035,
+            27.39764404296875,
+            24.65847396850586,
+            22.651411056518555,
+            27.613941192626953,
+            29.245956420898438,
+            23.77824592590332,
+            23.36998748779297,
+            22.668216705322266,
+            24.40751838684082,
+            24.018447875976562,
+            21.52442741394043,
+            27.54611587524414,
+            27.690105438232422,
+            23.011714935302734,
+            26.35139274597168,
+            21.25485610961914,
+            24.693307876586914,
+            23.761478424072266,
+            22.193614959716797,
+            28.119956970214844,
+            26.327346801757812,
+            24.187503814697266,
+            24.417856216430664,
+            22.908424377441406,
+            24.607677459716797,
+            22.798526763916016,
+            20.74958610534668,
+            24.72323226928711,
+            24.643695831298828,
+            21.37470054626465,
+            20.636709213256836,
+            19.271724700927734,
+            21.923412322998047,
+            20.283552169799805,
+            19.40841293334961,
+            23.297588348388672,
+            23.2691593170166,
+            19.84817123413086,
+            19.4664306640625,
+            18.453853607177734,
+            21.266294479370117,
+            19.70988655090332,
+            19.445987701416016,
+            23.230663299560547,
+            23.032527923583984,
+            19.16269874572754,
+            21.026962280273438,
+            18.895347595214844,
+            22.518842697143555,
+            21.23717498779297,
+            19.475360870361328,
+            25.47589111328125
+          ],
+          "task_losses": [
+            15.998934745788574,
+            14.5243558883667,
+            15.088525772094727,
+            14.420578956604004,
+            15.554518699645996,
+            15.126070976257324,
+            13.965033531188965,
+            12.315123558044434,
+            13.069174766540527,
+            11.462407112121582,
+            10.4203519821167,
+            10.843400001525879,
+            10.957100868225098,
+            11.126214027404785,
+            11.599896430969238,
+            10.784087181091309,
+            12.445585250854492,
+            9.502439498901367,
+            8.928980827331543,
+            8.782944679260254,
+            10.231762886047363,
+            10.138368606567383,
+            9.470345497131348,
+            9.169426918029785,
+            10.059489250183105,
+            8.39582633972168,
+            7.877542018890381,
+            7.468827724456787,
+            8.733579635620117,
+            9.18306827545166,
+            8.794641494750977,
+            8.590093612670898,
+            9.857657432556152,
+            8.208051681518555,
+            8.060858726501465,
+            6.985146522521973,
+            8.574238777160645,
+            8.902862548828125,
+            8.55225658416748,
+            8.020947456359863,
+            9.59419059753418,
+            7.9503302574157715,
+            7.535843849182129,
+            7.368727207183838,
+            8.694151878356934,
+            9.074538230895996,
+            9.317811965942383,
+            8.079767227172852,
+            10.227792739868164,
+            8.033318519592285,
+            7.368131637573242,
+            7.309725761413574,
+            8.492694854736328,
+            9.225921630859375,
+            8.404273986816406,
+            7.928147792816162,
+            11.574959754943848,
+            9.59988784790039,
+            9.139778137207031,
+            8.944879531860352,
+            9.52264404296875,
+            8.970974922180176,
+            8.401411056518555,
+            7.988941192626953,
+            10.120957374572754,
+            8.21574592590332,
+            8.057486534118652,
+            7.730715751647949,
+            8.15751838684082,
+            9.268448829650879,
+            7.83692741394043,
+            8.29611587524414,
+            8.940106391906738,
+            8.136713981628418,
+            7.8513922691345215,
+            7.379856586456299,
+            8.318307876586914,
+            8.69897747039795,
+            8.131115913391113,
+            7.99495792388916,
+            8.827345848083496,
+            7.937502861022949,
+            7.667856693267822,
+            7.908423900604248,
+            8.85767650604248,
+            8.5485258102417,
+            8.12458610534668,
+            7.723231792449951,
+            8.518696784973145,
+            7.812200546264648,
+            7.074209213256836,
+            6.834224700927734,
+            7.860913276672363,
+            7.908552646636963,
+            7.658411979675293,
+            7.047588348388672,
+            8.081659317016602,
+            7.285670280456543,
+            6.966431140899658,
+            6.453853607177734,
+            7.828794479370117,
+            7.772386074066162,
+            7.695988655090332,
+            7.230663776397705,
+            7.845027923583984,
+            7.037698268890381,
+            7.2144622802734375,
+            6.770348072052002,
+            8.081342697143555,
+            7.9871745109558105,
+            7.600359916687012,
+            7.60089111328125
+          ],
+          "distill_losses": [
+            12.625,
+            10.4375,
+            11.6875,
+            10.0625,
+            10.5625,
+            9.0625,
+            8.4375,
+            9.625,
+            9.5625,
+            7.9375,
+            8.5,
+            7.4375,
+            7.3125,
+            7.09375,
+            6.3125,
+            8.1875,
+            8.3125,
+            6.3125,
+            6.5625,
+            5.53125,
+            6.28125,
+            5.6875,
+            5.6875,
+            6.3125,
+            6.3125,
+            4.90625,
+            4.96875,
+            4.25,
+            4.28125,
+            4.0625,
+            4.09375,
+            5.1875,
+            5.53125,
+            4.15625,
+            4.65625,
+            3.640625,
+            4.3125,
+            3.984375,
+            3.546875,
+            5.0,
+            5.0625,
+            3.828125,
+            3.84375,
+            4.03125,
+            4.65625,
+            4.375,
+            5.625,
+            4.8125,
+            6.03125,
+            4.09375,
+            4.65625,
+            3.6875,
+            4.53125,
+            4.5,
+            4.3125,
+            4.71875,
+            5.90625,
+            5.0,
+            4.6875,
+            4.6875,
+            4.46875,
+            3.921875,
+            3.5625,
+            4.90625,
+            4.78125,
+            3.890625,
+            3.828125,
+            3.734375,
+            4.0625,
+            3.6875,
+            3.421875,
+            4.8125,
+            4.6875,
+            3.71875,
+            4.625,
+            3.46875,
+            4.09375,
+            3.765625,
+            3.515625,
+            5.03125,
+            4.375,
+            4.0625,
+            4.1875,
+            3.75,
+            3.9375,
+            3.5625,
+            3.15625,
+            4.25,
+            4.03125,
+            3.390625,
+            3.390625,
+            3.109375,
+            3.515625,
+            3.09375,
+            2.9375,
+            4.0625,
+            3.796875,
+            3.140625,
+            3.125,
+            3.0,
+            3.359375,
+            2.984375,
+            2.9375,
+            4.0,
+            3.796875,
+            3.03125,
+            3.453125,
+            3.03125,
+            3.609375,
+            3.3125,
+            2.96875,
+            4.46875
+          ],
+          "final_loss": 25.47589111328125,
+          "final_task_loss": 7.60089111328125,
+          "final_distill_loss": 4.46875,
+          "batch_indices_seen": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ]
+          ],
+          "optimizer_state_entries": 7
+        },
+        "after_load": {
+          "allocated_mb": 1153.1396484375,
+          "reserved_mb": 1180.0,
+          "peak_allocated_mb": 1153.1396484375,
+          "peak_reserved_mb": 1180.0
+        },
+        "after_setup": {
+          "allocated_mb": 1153.240234375,
+          "reserved_mb": 1200.0,
+          "peak_allocated_mb": 1171.240234375,
+          "peak_reserved_mb": 1200.0
+        },
+        "after_training": {
+          "allocated_mb": 1273.240234375,
+          "reserved_mb": 1580.0,
+          "peak_allocated_mb": 1463.47412109375,
+          "peak_reserved_mb": 1580.0
+        }
+      }
+    },
+    {
+      "recipe": {
+        "name": "all_tokenmean_distill8",
+        "distill_weight": 8.0,
+        "distill_temperature": 2.0,
+        "steps": 112,
+        "lr": 0.0002,
+        "inactive_lr": 0.0,
+        "lambda_start": 1.0,
+        "lambda_end": 1.0,
+        "schedule": "full-ternary"
+      },
+      "report": {
+        "mode": "quality-smoke",
+        "model_name": "Qwen/Qwen3-0.6B",
+        "device": "cuda:0",
+        "dtype": "bfloat16",
+        "use_checkpoint": true,
+        "batch_size": 2,
+        "seq_len": 32,
+        "schedule": "full-ternary",
+        "scaling_mode": "mean",
+        "target_family": "all",
+        "target_modules": [
+          "down_proj",
+          "gate_proj",
+          "k_proj",
+          "o_proj",
+          "q_proj",
+          "up_proj",
+          "v_proj"
+        ],
+        "quality_split": "interleaved",
+        "train_batches": 16,
+        "eval_batches": 4,
+        "lr": 0.0002,
+        "inactive_lr": 0.0,
+        "distill_weight": 8.0,
+        "distill_temperature": 2.0,
+        "lambda_start": 1.0,
+        "lambda_end": 1.0,
+        "budget_mb": 6144.0,
+        "under_budget": true,
+        "setup": {
+          "swapped_modules": 196,
+          "blocks": 28,
+          "total_parameters": 596049920,
+          "trainable_parameters": 440401920,
+          "trainable_parameter_tensors": 196
+        },
+        "reference_lambda0": {
+          "loss": 5.52842104434967,
+          "perplexity": 251.74606323242188,
+          "batches": 4,
+          "tokens": 128
+        },
+        "zero_shot_lambda1": {
+          "loss": 15.958997964859009,
+          "perplexity": 8529128.0,
+          "batches": 4,
+          "tokens": 128
+        },
+        "trained_lambda_end": {
+          "loss": 8.933382272720337,
+          "perplexity": 7580.86083984375,
+          "batches": 4,
+          "tokens": 128
+        },
+        "lambda_curve": [
+          {
+            "lambda": 0.0,
+            "loss": 5.591792464256287,
+            "perplexity": 268.21600341796875,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 0.06337141990661621,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.9939244568742874
+          },
+          {
+            "lambda": 0.25,
+            "loss": 5.846849322319031,
+            "perplexity": 346.1421203613281,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 0.31842827796936035,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.9694716523931438
+          },
+          {
+            "lambda": 0.5,
+            "loss": 7.510980486869812,
+            "perplexity": 1828.0052490234375,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 1.9825594425201416,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.8099281125455398
+          },
+          {
+            "lambda": 0.75,
+            "loss": 9.331132173538208,
+            "perplexity": 11283.896484375,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 3.8027111291885376,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.6354265772479586
+          },
+          {
+            "lambda": 1.0,
+            "loss": 8.933382272720337,
+            "perplexity": 7580.86083984375,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 3.4049612283706665,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.6735596454232948
+          }
+        ],
+        "quality": {
+          "zero_shot_loss_delta": 10.430576920509338,
+          "trained_loss_delta": 3.4049612283706665,
+          "zero_shot_regressed_vs_reference": true,
+          "trained_beats_zero_shot": true,
+          "trained_beats_reference": false,
+          "recovered_zero_shot_regression_fraction": 0.6735596454232948
+        },
+        "training": {
+          "steps": 112,
+          "schedule": "full-ternary",
+          "eval_checkpoint_every": 28,
+          "restore_best_checkpoint": true,
+          "restored_best_checkpoint": true,
+          "distill_weight": 8.0,
+          "distill_temperature": 2.0,
+          "eval_checkpoints": [
+            {
+              "step": 28,
+              "loss": 10.867436647415161,
+              "perplexity": 52440.6015625,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 5.339015603065491,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.48813803457337623
+            },
+            {
+              "step": 56,
+              "loss": 11.720580577850342,
+              "perplexity": 123078.921875,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 6.192159533500671,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.406345441801478
+            },
+            {
+              "step": 84,
+              "loss": 8.933382272720337,
+              "perplexity": 7580.86083984375,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 3.4049612283706665,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.6735596454232948
+            },
+            {
+              "step": 112,
+              "loss": 9.317277431488037,
+              "perplexity": 11128.6474609375,
+              "batches": 4,
+              "tokens": 128,
+              "zero_shot_loss_delta": 10.430576920509338,
+              "trained_loss_delta": 3.7888563871383667,
+              "zero_shot_regressed_vs_reference": true,
+              "trained_beats_zero_shot": true,
+              "trained_beats_reference": false,
+              "recovered_zero_shot_regression_fraction": 0.6367548587184617
+            }
+          ],
+          "best_eval_checkpoint": {
+            "step": 84,
+            "loss": 8.933382272720337,
+            "perplexity": 7580.86083984375,
+            "batches": 4,
+            "tokens": 128,
+            "zero_shot_loss_delta": 10.430576920509338,
+            "trained_loss_delta": 3.4049612283706665,
+            "zero_shot_regressed_vs_reference": true,
+            "trained_beats_zero_shot": true,
+            "trained_beats_reference": false,
+            "recovered_zero_shot_regression_fraction": 0.6735596454232948
+          },
+          "elapsed_seconds": 115.38151659999858,
+          "losses": [
+            116.99893188476562,
+            97.48753356933594,
+            110.24331665039062,
+            95.8080062866211,
+            99.67736053466797,
+            87.23442840576172,
+            81.93115997314453,
+            92.31038665771484,
+            91.96281433105469,
+            76.22164916992188,
+            77.92626190185547,
+            71.52337646484375,
+            70.8471908569336,
+            69.64132690429688,
+            63.17237091064453,
+            79.08013916015625,
+            78.56604766845703,
+            60.45524978637695,
+            63.07570266723633,
+            53.50892639160156,
+            64.05744934082031,
+            53.53509521484375,
+            55.348785400390625,
+            61.08745574951172,
+            63.02519607543945,
+            46.60620880126953,
+            48.43553924560547,
+            41.601043701171875,
+            48.72213363647461,
+            44.95018768310547,
+            41.81277847290039,
+            56.373531341552734,
+            59.069915771484375,
+            42.69453048706055,
+            48.8704948425293,
+            38.684112548828125,
+            55.199676513671875,
+            42.08517837524414,
+            43.580970764160156,
+            52.06857681274414,
+            62.560935974121094,
+            43.41767120361328,
+            45.527828216552734,
+            43.998355865478516,
+            50.011985778808594,
+            40.759979248046875,
+            42.484619140625,
+            49.477012634277344,
+            51.1789665222168,
+            47.0919189453125,
+            42.9971923828125,
+            45.65296173095703,
+            46.05845260620117,
+            45.72900390625,
+            38.09034729003906,
+            50.073699951171875,
+            64.11280822753906,
+            55.728858947753906,
+            52.4583625793457,
+            48.176815032958984,
+            50.31682205200195,
+            45.601051330566406,
+            41.46242904663086,
+            52.39642333984375,
+            54.06089782714844,
+            44.33266067504883,
+            45.033416748046875,
+            39.60332489013672,
+            44.80126190185547,
+            41.778968811035156,
+            37.253135681152344,
+            48.524383544921875,
+            62.0116081237793,
+            38.53050994873047,
+            47.44601058959961,
+            35.9703254699707,
+            41.06842803955078,
+            41.427066802978516,
+            38.485260009765625,
+            53.705711364746094,
+            52.938934326171875,
+            43.99043655395508,
+            43.94951248168945,
+            37.298282623291016,
+            40.237892150878906,
+            38.28517150878906,
+            34.763031005859375,
+            44.66837692260742,
+            46.582069396972656,
+            35.01651382446289,
+            35.13859939575195,
+            32.21818542480469,
+            35.046573638916016,
+            32.89506912231445,
+            31.637847900390625,
+            41.13686752319336,
+            42.31155776977539,
+            32.10392761230469,
+            33.07365798950195,
+            30.62921714782715,
+            35.5491943359375,
+            34.084293365478516,
+            32.97164535522461,
+            40.81782531738281,
+            43.732757568359375,
+            31.863807678222656,
+            38.1899299621582,
+            30.6475830078125,
+            37.34086608886719,
+            36.71450424194336,
+            32.11071014404297,
+            45.71998596191406
+          ],
+          "task_losses": [
+            15.998934745788574,
+            14.487532615661621,
+            15.243315696716309,
+            14.308009147644043,
+            15.177362442016602,
+            14.73442554473877,
+            13.931159973144531,
+            12.810385704040527,
+            13.462812423706055,
+            12.221651077270508,
+            10.426263809204102,
+            10.773380279541016,
+            11.847192764282227,
+            11.891324996948242,
+            11.672369003295898,
+            11.580138206481934,
+            13.066046714782715,
+            9.955249786376953,
+            9.825701713562012,
+            9.008925437927246,
+            10.557453155517578,
+            10.035096168518066,
+            9.848785400390625,
+            9.587454795837402,
+            10.775196075439453,
+            8.606209754943848,
+            8.185539245605469,
+            7.85104513168335,
+            10.222132682800293,
+            10.450185775756836,
+            9.812779426574707,
+            9.87353229522705,
+            10.819913864135742,
+            9.194531440734863,
+            8.87049388885498,
+            8.184112548828125,
+            10.199678421020508,
+            9.335177421569824,
+            9.080968856811523,
+            9.068577766418457,
+            11.310934066772461,
+            8.417669296264648,
+            8.277827262878418,
+            8.498355865478516,
+            9.511985778808594,
+            8.884978294372559,
+            8.984621047973633,
+            8.477011680603027,
+            10.178967475891113,
+            8.591920852661133,
+            7.9971923828125,
+            8.652963638305664,
+            9.058451652526855,
+            8.979004859924316,
+            8.46534538269043,
+            8.323698043823242,
+            12.612807273864746,
+            10.72885799407959,
+            10.208362579345703,
+            10.176815032958984,
+            10.816822052001953,
+            10.351052284240723,
+            8.962430000305176,
+            9.396421432495117,
+            11.06089973449707,
+            9.082660675048828,
+            8.533416748046875,
+            8.728324890136719,
+            8.801263809204102,
+            9.903968811035156,
+            8.503133773803711,
+            8.524385452270508,
+            12.261608123779297,
+            8.780511856079102,
+            7.946009635925293,
+            7.970325946807861,
+            9.068426132202148,
+            9.177067756652832,
+            8.610261917114258,
+            9.205709457397461,
+            9.688936233520508,
+            8.990435600280762,
+            7.9495134353637695,
+            8.5482816696167,
+            8.362894058227539,
+            8.53516960144043,
+            8.013031959533691,
+            8.168375968933105,
+            9.332069396972656,
+            7.766513824462891,
+            7.138598918914795,
+            7.218184947967529,
+            8.046574592590332,
+            8.145068168640137,
+            8.012848854064941,
+            7.636866569519043,
+            9.061558723449707,
+            7.478929042816162,
+            7.1986565589904785,
+            7.129217147827148,
+            8.174192428588867,
+            8.459294319152832,
+            7.971644878387451,
+            7.817825794219971,
+            8.732759475708008,
+            7.488808631896973,
+            7.564930438995361,
+            7.272582054138184,
+            8.21586799621582,
+            8.46450424194336,
+            7.985710620880127,
+            8.46998405456543
+          ],
+          "distill_losses": [
+            12.625,
+            10.375,
+            11.875,
+            10.1875,
+            10.5625,
+            9.0625,
+            8.5,
+            9.9375,
+            9.8125,
+            8.0,
+            8.4375,
+            7.59375,
+            7.375,
+            7.21875,
+            6.4375,
+            8.4375,
+            8.1875,
+            6.3125,
+            6.65625,
+            5.5625,
+            6.6875,
+            5.4375,
+            5.6875,
+            6.4375,
+            6.53125,
+            4.75,
+            5.03125,
+            4.21875,
+            4.8125,
+            4.3125,
+            4.0,
+            5.8125,
+            6.03125,
+            4.1875,
+            5.0,
+            3.8125,
+            5.625,
+            4.09375,
+            4.3125,
+            5.375,
+            6.40625,
+            4.375,
+            4.65625,
+            4.4375,
+            5.0625,
+            3.984375,
+            4.1875,
+            5.125,
+            5.125,
+            4.8125,
+            4.375,
+            4.625,
+            4.625,
+            4.59375,
+            3.703125,
+            5.21875,
+            6.4375,
+            5.625,
+            5.28125,
+            4.75,
+            4.9375,
+            4.40625,
+            4.0625,
+            5.375,
+            5.375,
+            4.40625,
+            4.5625,
+            3.859375,
+            4.5,
+            3.984375,
+            3.59375,
+            5.0,
+            6.21875,
+            3.71875,
+            4.9375,
+            3.5,
+            4.0,
+            4.03125,
+            3.734375,
+            5.5625,
+            5.40625,
+            4.375,
+            4.5,
+            3.59375,
+            3.984375,
+            3.71875,
+            3.34375,
+            4.5625,
+            4.65625,
+            3.40625,
+            3.5,
+            3.125,
+            3.375,
+            3.09375,
+            2.953125,
+            4.1875,
+            4.15625,
+            3.078125,
+            3.234375,
+            2.9375,
+            3.421875,
+            3.203125,
+            3.125,
+            4.125,
+            4.375,
+            3.046875,
+            3.828125,
+            2.921875,
+            3.640625,
+            3.53125,
+            3.015625,
+            4.65625
+          ],
+          "final_loss": 45.71998596191406,
+          "final_task_loss": 8.46998405456543,
+          "final_distill_loss": 4.65625,
+          "batch_indices_seen": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              8,
+              9
+            ],
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              13
+            ],
+            [
+              14,
+              15
+            ]
+          ],
+          "optimizer_state_entries": 7
+        },
+        "after_load": {
+          "allocated_mb": 1153.1396484375,
+          "reserved_mb": 1180.0,
+          "peak_allocated_mb": 1153.1396484375,
+          "peak_reserved_mb": 1180.0
+        },
+        "after_setup": {
+          "allocated_mb": 1153.240234375,
+          "reserved_mb": 1200.0,
+          "peak_allocated_mb": 1171.240234375,
+          "peak_reserved_mb": 1200.0
+        },
+        "after_training": {
+          "allocated_mb": 1273.240234375,
+          "reserved_mb": 1580.0,
+          "peak_allocated_mb": 1463.47412109375,
+          "peak_reserved_mb": 1580.0
+        }
+      }
+    }
+  ]
+}

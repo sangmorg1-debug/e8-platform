@@ -21,6 +21,7 @@ from pathlib import Path
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -338,6 +339,15 @@ def evaluate_lambda_curve(
     return curve
 
 
+def distillation_loss(student_logits: torch.Tensor, teacher_logits: torch.Tensor, *, temperature: float) -> torch.Tensor:
+    if temperature <= 0:
+        raise ValueError("distillation temperature must be positive.")
+    student_log_probs = F.log_softmax(student_logits / temperature, dim=-1)
+    teacher_probs = F.softmax(teacher_logits.detach() / temperature, dim=-1)
+    per_token_kl = F.kl_div(student_log_probs, teacher_probs, reduction="none").sum(dim=-1)
+    return per_token_kl.mean() * (temperature**2)
+
+
 def capture_bitlinear_weights(model: nn.Module) -> list[dict[str, torch.Tensor | None]]:
     snapshots = []
     for module in model.modules():
@@ -421,16 +431,24 @@ def run_tiny_training_steps(
     zero_shot_loss: float | None = None,
     eval_checkpoint_every: int = 0,
     restore_best_checkpoint: bool = False,
+    distill_weight: float = 0.0,
+    distill_temperature: float = 2.0,
 ) -> dict[str, object]:
     if eval_checkpoint_every > 0 and (eval_batches is None or reference_loss is None or zero_shot_loss is None):
         raise ValueError("eval_batches, reference_loss, and zero_shot_loss are required when eval_checkpoint_every > 0.")
+    if distill_weight < 0:
+        raise ValueError("distill_weight must be non-negative.")
+    if distill_temperature <= 0:
+        raise ValueError("distill_temperature must be positive.")
 
     hooks = register_block_cycling_hooks(setup.blocks, setup.optimizer)
     losses: list[float] = []
+    task_losses: list[float] = []
+    distill_losses: list[float] = []
     batch_indices_seen: list[list[int]] = []
     eval_checkpoints: list[dict[str, object]] = []
     best_eval_checkpoint: dict[str, object] | None = None
-    best_snapshot: list[torch.Tensor] | None = None
+    best_snapshot: list[dict[str, torch.Tensor | None]] | None = None
     start = time.perf_counter()
 
     try:
@@ -441,19 +459,39 @@ def run_tiny_training_steps(
                 setup.optimizer.set_active_block(block_idx)
 
             lam = lambda_schedule(step, steps, lambda_start, lambda_end, schedule)
-            set_bitlinear_lambda(model, lam)
-
             input_ids, batch_indices = select_cyclic_batch(batch_pool, step, batch_size)
+
+            teacher_logits = None
+            if distill_weight > 0:
+                set_bitlinear_lambda(model, 0.0)
+                model.eval()
+                with torch.no_grad():
+                    teacher_logits = model(input_ids=input_ids).logits.detach()
+                model.train()
+
+            set_bitlinear_lambda(model, lam)
             out = model(input_ids=input_ids, labels=input_ids)
-            out.loss.backward()
-            losses.append(float(out.loss.detach().cpu()))
+            task_loss = out.loss
+            distill = (
+                distillation_loss(out.logits, teacher_logits, temperature=distill_temperature)
+                if teacher_logits is not None
+                else out.loss.new_zeros(())
+            )
+            total_loss = task_loss + (distill_weight * distill)
+            total_loss.backward()
+            losses.append(float(total_loss.detach().cpu()))
+            task_losses.append(float(task_loss.detach().cpu()))
+            distill_losses.append(float(distill.detach().cpu()))
             batch_indices_seen.append(batch_indices)
 
             print(
                 f"  step={step + 1}/{steps} "
                 f"active_block={setup.optimizer.active_block_idx} "
                 f"batch_indices={batch_indices} "
-                f"lambda={lam:.3f} loss={losses[-1]:.4f}"
+                f"lambda={lam:.3f} "
+                f"loss={losses[-1]:.4f} "
+                f"task_loss={task_losses[-1]:.4f} "
+                f"distill_loss={distill_losses[-1]:.4f}"
             )
 
             if should_eval_checkpoint(step, steps, eval_checkpoint_every):
@@ -487,11 +525,17 @@ def run_tiny_training_steps(
         "eval_checkpoint_every": eval_checkpoint_every,
         "restore_best_checkpoint": restore_best_checkpoint,
         "restored_best_checkpoint": bool(restore_best_checkpoint and best_snapshot is not None),
+        "distill_weight": distill_weight,
+        "distill_temperature": distill_temperature,
         "eval_checkpoints": eval_checkpoints,
         "best_eval_checkpoint": best_eval_checkpoint,
         "elapsed_seconds": elapsed,
         "losses": losses,
+        "task_losses": task_losses,
+        "distill_losses": distill_losses,
         "final_loss": losses[-1] if losses else None,
+        "final_task_loss": task_losses[-1] if task_losses else None,
+        "final_distill_loss": distill_losses[-1] if distill_losses else None,
         "batch_indices_seen": batch_indices_seen,
         "optimizer_state_entries": len(setup.optimizer.state),
     }
@@ -504,7 +548,7 @@ def parse_float_list(text: str) -> list[float]:
 def _parse_recipe_value(key: str, value: str):
     if key in {"steps", "batch_size", "seq_len", "train_batches", "eval_batches", "rotate_every", "eval_checkpoint_every"}:
         return int(value)
-    if key in {"lr", "inactive_lr", "lambda_start", "lambda_end", "budget_mb"}:
+    if key in {"lr", "inactive_lr", "lambda_start", "lambda_end", "budget_mb", "distill_weight", "distill_temperature"}:
         return float(value)
     if key in {"use_checkpoint", "restore_best_checkpoint"}:
         return value.lower() not in {"0", "false", "no", "off"}
@@ -547,6 +591,8 @@ def summarize_quality_report(report: dict[str, object], recipe: dict[str, object
         "steps": report["training"]["steps"],
         "lr": report.get("lr"),
         "inactive_lr": report.get("inactive_lr"),
+        "distill_weight": report.get("distill_weight"),
+        "distill_temperature": report.get("distill_temperature"),
         "lambda_1_loss": quality_at_one["loss"] if "loss" in quality_at_one else report["trained_lambda_end"]["loss"],
         "recovery_at_lambda_1": recovery,
         "peak_allocated_mb": peak_mb,
@@ -675,6 +721,8 @@ def run_train_smoke(args) -> dict[str, object]:
         lambda_start=args.lambda_start,
         lambda_end=args.lambda_end,
         schedule=args.schedule,
+        distill_weight=args.distill_weight,
+        distill_temperature=args.distill_temperature,
     )
     after_training = cuda_memory_snapshot(device)
 
@@ -692,6 +740,8 @@ def run_train_smoke(args) -> dict[str, object]:
         "target_modules": list(target_modules),
         "lr": args.lr,
         "inactive_lr": args.inactive_lr,
+        "distill_weight": args.distill_weight,
+        "distill_temperature": args.distill_temperature,
         "lambda_start": args.lambda_start,
         "lambda_end": args.lambda_end,
         "budget_mb": args.budget_mb,
@@ -785,6 +835,8 @@ def run_quality_smoke(args) -> dict[str, object]:
         zero_shot_loss=zero_shot["loss"],
         eval_checkpoint_every=args.eval_checkpoint_every,
         restore_best_checkpoint=args.restore_best_checkpoint,
+        distill_weight=args.distill_weight,
+        distill_temperature=args.distill_temperature,
     )
 
     print("Evaluating post-training loss at lambda_end...")
@@ -813,6 +865,8 @@ def run_quality_smoke(args) -> dict[str, object]:
         "eval_batches": args.eval_batches,
         "lr": args.lr,
         "inactive_lr": args.inactive_lr,
+        "distill_weight": args.distill_weight,
+        "distill_temperature": args.distill_temperature,
         "lambda_start": args.lambda_start,
         "lambda_end": args.lambda_end,
         "budget_mb": args.budget_mb,
@@ -890,6 +944,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.set_defaults(use_checkpoint=True)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--inactive-lr", type=float, default=1e-5)
+    parser.add_argument("--distill-weight", type=float, default=0.0)
+    parser.add_argument("--distill-temperature", type=float, default=2.0)
     parser.add_argument("--schedule", choices=SUPPORTED_SCHEDULES, default="linear")
     parser.add_argument("--scaling-mode", choices=SUPPORTED_SCALING_MODES, default="mean")
     parser.add_argument("--target-family", choices=tuple(TARGET_FAMILIES), default="all")
