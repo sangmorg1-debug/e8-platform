@@ -380,7 +380,7 @@ def packed_ternary_gemm_kernel(
         w_trit = (w_packed_int // power) % 3
         w_val = (w_trit - 1).to(tl.float32) * gamma
         
-        accumulator += tl.dot(x_tile, tl.trans(w_val))
+        accumulator += tl.dot(x_tile.to(tl.float32), tl.trans(w_val))
         
     if Bias_ptr is not None:
         bias = tl.load(Bias_ptr + offs_v, mask=mask_v, other=0.0)
@@ -454,7 +454,7 @@ def fused_rmsnorm_ternary_gemm_kernel(
         w_trit = (w_packed_int // power) % 3
         w_val = (w_trit - 1).to(tl.float32) * gamma
         
-        accumulator += tl.dot(x_tile, tl.trans(w_val))
+        accumulator += tl.dot(x_tile.to(tl.float32), tl.trans(w_val))
         
     if Bias_ptr is not None:
         bias = tl.load(Bias_ptr + offs_v, mask=mask_v, other=0.0)
@@ -591,7 +591,7 @@ def packed_2bit_gemm_kernel(
         w_2bit = (w_packed_int >> shift_amount) & 3
         w_val = (w_2bit - 1).to(tl.float32) * gamma
         
-        accumulator += tl.dot(x_tile, tl.trans(w_val))
+        accumulator += tl.dot(x_tile.to(tl.float32), tl.trans(w_val))
         
     if Bias_ptr is not None:
         bias = tl.load(Bias_ptr + offs_v, mask=mask_v, other=0.0)
@@ -677,7 +677,7 @@ def fused_rmsnorm_2bit_gemm_kernel(
         w_2bit = (w_packed_int >> shift_amount) & 3
         w_val = (w_2bit - 1).to(tl.float32) * gamma
         
-        accumulator += tl.dot(x_tile, tl.trans(w_val))
+        accumulator += tl.dot(x_tile.to(tl.float32), tl.trans(w_val))
         
     if Bias_ptr is not None:
         bias = tl.load(Bias_ptr + offs_v, mask=mask_v, other=0.0)

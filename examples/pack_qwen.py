@@ -34,6 +34,20 @@ OUT_PATH = "qwen3_packed_2bit_model.pt"
 GROUP_DIM = 8
 
 
+def dtype_to_name(dtype: torch.dtype) -> str:
+    return str(dtype).removeprefix("torch.")
+
+
+def dtype_from_name(name: str | None) -> torch.dtype:
+    if name in {None, "float32"}:
+        return torch.float32
+    if name == "float16":
+        return torch.float16
+    if name == "bfloat16":
+        return torch.bfloat16
+    raise ValueError(f"Unsupported artifact dtype {name!r}.")
+
+
 def quantize_embedding_table(emb_weight: torch.Tensor, scale: float, quantizer: E8LatticeQuantizer):
     vocab, d_model = emb_weight.shape
     assert d_model % GROUP_DIM == 0
@@ -97,12 +111,17 @@ def sample_generate(model, tokenizer, device, prompt, max_new_tokens=25, seed=0,
     return tokenizer.decode(ids[0].tolist(), skip_special_tokens=True)
 
 
-def swap_to_packed_2bit_linear(model: nn.Module) -> int:
+def normalize_target_modules(target_modules=None) -> tuple[str, ...]:
+    return tuple(sorted(target_modules or QWEN3_BITLINEAR_TARGETS))
+
+
+def swap_to_packed_2bit_linear(model: nn.Module, target_modules=None) -> int:
     """Replaces target submodules with FusedPacked2BitLinear in place."""
+    targets = set(normalize_target_modules(target_modules))
     n_swapped = 0
     for parent_name, parent in model.named_modules():
         for child_name, child in list(parent.named_children()):
-            if child_name in QWEN3_BITLINEAR_TARGETS and isinstance(child, (nn.Linear, BitLinear)):
+            if child_name in targets and isinstance(child, (nn.Linear, BitLinear)):
                 # If child is BitLinear, we fetch its dimensions
                 in_features = child.in_features
                 out_features = child.out_features
@@ -118,7 +137,8 @@ def swap_to_packed_2bit_linear(model: nn.Module) -> int:
     return n_swapped
 
 
-def save_packed_qwen_model(model, tokenizer, out_path, device):
+def save_packed_qwen_model(model, tokenizer, out_path, device, target_modules=None, quantize_embeddings: bool = True):
+    target_modules = normalize_target_modules(target_modules)
     bitlinear_names = {name for name, m in model.named_modules() if isinstance(m, BitLinear)}
 
     print("\n[Packing] Packing BitLinear weight matrices to 2-bit bytes...")
@@ -133,28 +153,39 @@ def save_packed_qwen_model(model, tokenizer, out_path, device):
                 "numel": module.weight.numel(),
             }
 
-    print("\n[Packing] Conway-Sloane E8 embedding quantization...")
-    quantizer = E8LatticeQuantizer(device=device)
-    emb = model.model.embed_tokens.weight.detach()
-    best_scale, best_err = find_best_scale(
-        emb, quantizer, [0.005, 0.01, 0.02, 0.04, 0.06, 0.08, 0.10])
-    print(f"  Selected scale: {best_scale} (reconstruction error: {best_err:.4f})")
-    _, lattice_points = quantize_embedding_table(emb, best_scale, quantizer)
+    embedding = None
+    if quantize_embeddings:
+        print("\n[Packing] Conway-Sloane E8 embedding quantization...")
+        quantizer = E8LatticeQuantizer(device=device)
+        emb = model.model.embed_tokens.weight.detach()
+        best_scale, best_err = find_best_scale(
+            emb, quantizer, [0.005, 0.01, 0.02, 0.04, 0.06, 0.08, 0.10])
+        print(f"  Selected scale: {best_scale} (reconstruction error: {best_err:.4f})")
+        _, lattice_points = quantize_embedding_table(emb, best_scale, quantizer)
+        embedding = {
+            "lattice_points": (lattice_points * 2).round().to(torch.int8),
+            "scale": best_scale,
+        }
 
     other = {}
+    skipped_names = set(bitlinear_names)
+    if quantize_embeddings:
+        skipped_parameter_names = {"model.embed_tokens.weight", "lm_head.weight"}
+    else:
+        skipped_parameter_names = set()
     for name, p in model.named_parameters():
         owner = name.rsplit(".", 1)[0]
-        if owner in bitlinear_names or name in {"model.embed_tokens.weight", "lm_head.weight"}:
+        if owner in skipped_names or name in skipped_parameter_names:
             continue
         other[name] = p.detach().clone()
 
     artifact = {
         "model_name": MODEL_NAME,
+        "dtype": dtype_to_name(next(model.parameters()).dtype),
+        "target_modules": list(target_modules),
+        "quantize_embeddings": quantize_embeddings,
         "quantized": quantized,
-        "embedding": {
-            "lattice_points": (lattice_points * 2).round().to(torch.int8),
-            "scale": best_scale,
-        },
+        "embedding": embedding,
         "other": other,
     }
     torch.save(artifact, out_path)
@@ -167,10 +198,14 @@ def load_packed_qwen_model(path: str, device=None) -> AutoModelForCausalLM:
     artifact = torch.load(path, map_location=device, weights_only=False)
 
     print("  Initializing base model shell...")
-    model = AutoModelForCausalLM.from_pretrained(artifact["model_name"], dtype=torch.float32).to(device)
+    model = AutoModelForCausalLM.from_pretrained(
+        artifact["model_name"],
+        dtype=dtype_from_name(artifact.get("dtype")),
+    ).to(device)
     
     print("  Swapping linear projections to FusedPacked2BitLinear...")
-    n_swapped = swap_to_packed_2bit_linear(model)
+    target_modules = artifact.get("target_modules", QWEN3_BITLINEAR_TARGETS)
+    n_swapped = swap_to_packed_2bit_linear(model, target_modules=target_modules)
     print(f"  Swapped {n_swapped} layers.")
 
     # Load non-quantized weights
@@ -187,19 +222,20 @@ def load_packed_qwen_model(path: str, device=None) -> AutoModelForCausalLM:
         module.load_packed_weights(entry["packed"], entry["gamma"])
 
     # Load E8 embedding table
-    print("  Reconstructing E8-quantized embedding table...")
     emb_entry = artifact["embedding"]
-    lattice_points = emb_entry["lattice_points"].to(device).float() / 2.0
-    scale = emb_entry["scale"]
-    reconstructed_rot = lattice_points.view(lattice_points.size(0), -1, 8)
-    reconstructed = hadamard_rotation(reconstructed_rot) * scale
-    
-    with torch.no_grad():
-        reconstructed_weight = reconstructed.view_as(model.model.embed_tokens.weight)
-        model.model.embed_tokens.weight.copy_(reconstructed_weight)
-        # Ensure tied output projection is synced
-        if hasattr(model, "lm_head") and model.lm_head.weight is not model.model.embed_tokens.weight:
-            model.lm_head.weight.copy_(reconstructed_weight)
+    if emb_entry is not None:
+        print("  Reconstructing E8-quantized embedding table...")
+        lattice_points = emb_entry["lattice_points"].to(device).float() / 2.0
+        scale = emb_entry["scale"]
+        reconstructed_rot = lattice_points.view(lattice_points.size(0), -1, 8)
+        reconstructed = hadamard_rotation(reconstructed_rot) * scale
+
+        with torch.no_grad():
+            reconstructed_weight = reconstructed.view_as(model.model.embed_tokens.weight)
+            model.model.embed_tokens.weight.copy_(reconstructed_weight)
+            # Ensure tied output projection is synced
+            if hasattr(model, "lm_head") and model.lm_head.weight is not model.model.embed_tokens.weight:
+                model.lm_head.weight.copy_(reconstructed_weight)
 
     model.eval()
     print("  Reload completed successfully.")

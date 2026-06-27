@@ -115,6 +115,33 @@ def test_packed_2bit_linear_correctness():
     assert torch.allclose(grad_x_packed, grad_x_baseline, atol=1e-5), "2-Bit Packed GEMM gradient wrt x doesn't match baseline."
 
 
+def test_packed_2bit_linear_cuda_bfloat16_forward_matches_baseline():
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA not available")
+
+    device = torch.device("cuda")
+    in_features = 64
+    out_features = 32
+    batch_size = 4
+
+    x = torch.randn(batch_size, in_features, device=device, dtype=torch.bfloat16)
+    w_ternary = torch.randint(-1, 2, (out_features, in_features), dtype=torch.float32, device=device)
+    gamma = 0.5
+    bias = torch.randn(out_features, device=device, dtype=torch.bfloat16)
+    baseline_out = torch.nn.functional.linear(x, (w_ternary * gamma).to(torch.bfloat16), bias)
+
+    layer = FusedPacked2BitLinear(in_features, out_features, bias=True, apply_rmsnorm=False).to(
+        device=device,
+        dtype=torch.bfloat16,
+    )
+    layer.load_packed_weights(pack_2bit(w_ternary), gamma)
+    layer.bias.data.copy_(bias)
+
+    out_packed = layer(x)
+
+    assert torch.allclose(out_packed.float(), baseline_out.float(), atol=2e-2, rtol=2e-2)
+
+
 def test_fused_rmsnorm_2bit_linear():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if not torch.cuda.is_available():
@@ -255,6 +282,5 @@ def test_fused_rmsnorm_ternary_linear():
     assert torch.allclose(grad_x_packed, grad_x_baseline, atol=1e-4), "Pre-norm input gradient doesn't match baseline."
     assert torch.allclose(grad_bias_packed, grad_bias_baseline, atol=1e-5), "Bias gradient doesn't match baseline."
     assert torch.allclose(grad_w_norm_packed, grad_w_norm_baseline, atol=1e-4), "RMSNorm weight gradient doesn't match baseline."
-
 
 

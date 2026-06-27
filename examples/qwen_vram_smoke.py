@@ -49,12 +49,24 @@ SUPPORTED_SCHEDULES = (
     "two-stage",
 )
 SUPPORTED_SCALING_MODES = ("mean", "median", "row-mean", "row-median")
+SUPPORTED_DISTILL_TEACHER_MODES = ("online", "cached-lambda0")
+ATTENTION_TARGETS = ("k_proj", "o_proj", "q_proj", "v_proj")
+MLP_TARGETS = ("down_proj", "gate_proj", "up_proj")
 TARGET_FAMILIES = {
     "all": tuple(sorted(QWEN3_BITLINEAR_TARGETS)),
-    "attention": ("k_proj", "o_proj", "q_proj", "v_proj"),
-    "mlp": ("down_proj", "gate_proj", "up_proj"),
+    "attention": ATTENTION_TARGETS,
+    "mlp": MLP_TARGETS,
     "qkv": ("k_proj", "q_proj", "v_proj"),
     "output": ("o_proj",),
+    "gate": ("gate_proj",),
+    "up": ("up_proj",),
+    "down": ("down_proj",),
+    "attention_gate": tuple(sorted((*ATTENTION_TARGETS, "gate_proj"))),
+    "attention_up": tuple(sorted((*ATTENTION_TARGETS, "up_proj"))),
+    "attention_down": tuple(sorted((*ATTENTION_TARGETS, "down_proj"))),
+    "attention_gate_up": tuple(sorted((*ATTENTION_TARGETS, "gate_proj", "up_proj"))),
+    "attention_gate_down": tuple(sorted((*ATTENTION_TARGETS, "gate_proj", "down_proj"))),
+    "attention_up_down": tuple(sorted((*ATTENTION_TARGETS, "up_proj", "down_proj"))),
 }
 DEFAULT_QUALITY_TEXTS = [
     "Project N studies whether ternary BitLinear weights can make language model fine tuning fit on consumer GPUs.",
@@ -348,6 +360,25 @@ def distillation_loss(student_logits: torch.Tensor, teacher_logits: torch.Tensor
     return per_token_kl.mean() * (temperature**2)
 
 
+def build_lambda0_teacher_cache(model: nn.Module, batch_pool: torch.Tensor) -> torch.Tensor:
+    """Capture a frozen lambda=0 teacher logit tensor for each training row."""
+    was_training = model.training
+    set_bitlinear_lambda(model, 0.0)
+    model.eval()
+    cached_rows = []
+    with torch.no_grad():
+        for row in batch_pool:
+            cached_rows.append(model(input_ids=row.unsqueeze(0)).logits.detach().cpu())
+    if was_training:
+        model.train()
+    return torch.cat(cached_rows, dim=0)
+
+
+def select_cached_teacher_logits(cache: torch.Tensor, batch_indices: list[int], device: torch.device) -> torch.Tensor:
+    index = torch.tensor(batch_indices, dtype=torch.long)
+    return cache.index_select(0, index).to(device=device)
+
+
 def capture_bitlinear_weights(model: nn.Module) -> list[dict[str, torch.Tensor | None]]:
     snapshots = []
     for module in model.modules():
@@ -433,6 +464,7 @@ def run_tiny_training_steps(
     restore_best_checkpoint: bool = False,
     distill_weight: float = 0.0,
     distill_temperature: float = 2.0,
+    distill_teacher_mode: str = "online",
 ) -> dict[str, object]:
     if eval_checkpoint_every > 0 and (eval_batches is None or reference_loss is None or zero_shot_loss is None):
         raise ValueError("eval_batches, reference_loss, and zero_shot_loss are required when eval_checkpoint_every > 0.")
@@ -440,7 +472,12 @@ def run_tiny_training_steps(
         raise ValueError("distill_weight must be non-negative.")
     if distill_temperature <= 0:
         raise ValueError("distill_temperature must be positive.")
+    if distill_teacher_mode not in SUPPORTED_DISTILL_TEACHER_MODES:
+        raise ValueError(f"Unsupported distill_teacher_mode {distill_teacher_mode!r}.")
 
+    teacher_cache = None
+    if distill_weight > 0 and distill_teacher_mode == "cached-lambda0":
+        teacher_cache = build_lambda0_teacher_cache(model, batch_pool)
     hooks = register_block_cycling_hooks(setup.blocks, setup.optimizer)
     losses: list[float] = []
     task_losses: list[float] = []
@@ -463,11 +500,14 @@ def run_tiny_training_steps(
 
             teacher_logits = None
             if distill_weight > 0:
-                set_bitlinear_lambda(model, 0.0)
-                model.eval()
-                with torch.no_grad():
-                    teacher_logits = model(input_ids=input_ids).logits.detach()
-                model.train()
+                if distill_teacher_mode == "cached-lambda0":
+                    teacher_logits = select_cached_teacher_logits(teacher_cache, batch_indices, input_ids.device)
+                else:
+                    set_bitlinear_lambda(model, 0.0)
+                    model.eval()
+                    with torch.no_grad():
+                        teacher_logits = model(input_ids=input_ids).logits.detach()
+                    model.train()
 
             set_bitlinear_lambda(model, lam)
             out = model(input_ids=input_ids, labels=input_ids)
@@ -527,6 +567,8 @@ def run_tiny_training_steps(
         "restored_best_checkpoint": bool(restore_best_checkpoint and best_snapshot is not None),
         "distill_weight": distill_weight,
         "distill_temperature": distill_temperature,
+        "distill_teacher_mode": distill_teacher_mode,
+        "cached_teacher_rows": int(teacher_cache.shape[0]) if teacher_cache is not None else 0,
         "eval_checkpoints": eval_checkpoints,
         "best_eval_checkpoint": best_eval_checkpoint,
         "elapsed_seconds": elapsed,
@@ -593,6 +635,7 @@ def summarize_quality_report(report: dict[str, object], recipe: dict[str, object
         "inactive_lr": report.get("inactive_lr"),
         "distill_weight": report.get("distill_weight"),
         "distill_temperature": report.get("distill_temperature"),
+        "distill_teacher_mode": report.get("distill_teacher_mode"),
         "lambda_1_loss": quality_at_one["loss"] if "loss" in quality_at_one else report["trained_lambda_end"]["loss"],
         "recovery_at_lambda_1": recovery,
         "peak_allocated_mb": peak_mb,
@@ -723,6 +766,7 @@ def run_train_smoke(args) -> dict[str, object]:
         schedule=args.schedule,
         distill_weight=args.distill_weight,
         distill_temperature=args.distill_temperature,
+        distill_teacher_mode=args.distill_teacher_mode,
     )
     after_training = cuda_memory_snapshot(device)
 
@@ -742,6 +786,7 @@ def run_train_smoke(args) -> dict[str, object]:
         "inactive_lr": args.inactive_lr,
         "distill_weight": args.distill_weight,
         "distill_temperature": args.distill_temperature,
+        "distill_teacher_mode": args.distill_teacher_mode,
         "lambda_start": args.lambda_start,
         "lambda_end": args.lambda_end,
         "budget_mb": args.budget_mb,
@@ -837,6 +882,7 @@ def run_quality_smoke(args) -> dict[str, object]:
         restore_best_checkpoint=args.restore_best_checkpoint,
         distill_weight=args.distill_weight,
         distill_temperature=args.distill_temperature,
+        distill_teacher_mode=args.distill_teacher_mode,
     )
 
     print("Evaluating post-training loss at lambda_end...")
@@ -867,6 +913,7 @@ def run_quality_smoke(args) -> dict[str, object]:
         "inactive_lr": args.inactive_lr,
         "distill_weight": args.distill_weight,
         "distill_temperature": args.distill_temperature,
+        "distill_teacher_mode": args.distill_teacher_mode,
         "lambda_start": args.lambda_start,
         "lambda_end": args.lambda_end,
         "budget_mb": args.budget_mb,
@@ -946,6 +993,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--inactive-lr", type=float, default=1e-5)
     parser.add_argument("--distill-weight", type=float, default=0.0)
     parser.add_argument("--distill-temperature", type=float, default=2.0)
+    parser.add_argument("--distill-teacher-mode", choices=SUPPORTED_DISTILL_TEACHER_MODES, default="online")
     parser.add_argument("--schedule", choices=SUPPORTED_SCHEDULES, default="linear")
     parser.add_argument("--scaling-mode", choices=SUPPORTED_SCALING_MODES, default="mean")
     parser.add_argument("--target-family", choices=tuple(TARGET_FAMILIES), default="all")

@@ -124,6 +124,41 @@ def test_prepare_qwen_for_block_cycling_accepts_target_family_and_scaling_mode()
     assert {module.scaling_mode for module in model.modules() if isinstance(module, BitLinear)} == {"row-mean"}
 
 
+def test_target_modules_for_family_supports_fine_mlp_and_attention_hybrids():
+    from examples.qwen_vram_smoke import target_modules_for_family
+
+    assert target_modules_for_family("gate") == ("gate_proj",)
+    assert target_modules_for_family("up") == ("up_proj",)
+    assert target_modules_for_family("down") == ("down_proj",)
+    assert target_modules_for_family("attention_gate") == ("gate_proj", "k_proj", "o_proj", "q_proj", "v_proj")
+    assert target_modules_for_family("attention_up") == ("k_proj", "o_proj", "q_proj", "up_proj", "v_proj")
+    assert target_modules_for_family("attention_down") == ("down_proj", "k_proj", "o_proj", "q_proj", "v_proj")
+    assert target_modules_for_family("attention_gate_up") == (
+        "gate_proj",
+        "k_proj",
+        "o_proj",
+        "q_proj",
+        "up_proj",
+        "v_proj",
+    )
+    assert target_modules_for_family("attention_gate_down") == (
+        "down_proj",
+        "gate_proj",
+        "k_proj",
+        "o_proj",
+        "q_proj",
+        "v_proj",
+    )
+    assert target_modules_for_family("attention_up_down") == (
+        "down_proj",
+        "k_proj",
+        "o_proj",
+        "q_proj",
+        "up_proj",
+        "v_proj",
+    )
+
+
 def test_capture_and_restore_bitlinear_weights():
     from examples.qwen_vram_smoke import capture_bitlinear_weights, prepare_qwen_for_block_cycling, restore_bitlinear_weights
 
@@ -346,12 +381,37 @@ def test_distillation_loss_rejects_non_positive_temperature():
         raise AssertionError("expected ValueError")
 
 
+def test_cached_teacher_logits_are_captured_once_and_reselected_by_row():
+    from examples.qwen_vram_smoke import build_lambda0_teacher_cache, select_cached_teacher_logits
+
+    class FakeTeacher(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.calls = 0
+
+        def forward(self, input_ids):
+            self.calls += 1
+            logits = input_ids.float().unsqueeze(-1).repeat(1, 1, 3)
+            return SimpleNamespace(logits=logits)
+
+    model = FakeTeacher()
+    batches = torch.tensor([[1, 2], [3, 4], [5, 6]])
+
+    cache = build_lambda0_teacher_cache(model, batches)
+    selected = select_cached_teacher_logits(cache, [2, 0], torch.device("cpu"))
+
+    assert model.calls == 3
+    assert cache.shape == (3, 2, 3)
+    assert torch.equal(selected[0], cache[2])
+    assert torch.equal(selected[1], cache[0])
+
+
 def test_parse_sweep_recipe_reads_overrides_and_defaults():
     from examples.qwen_vram_smoke import parse_sweep_recipe
 
     recipe = parse_sweep_recipe(
         "cosine28:schedule=cosine,steps=28,lr=0.0001,inactive_lr=0,batch_size=2,"
-        "distill_weight=0.25,distill_temperature=2"
+        "distill_weight=0.25,distill_temperature=2,distill_teacher_mode=cached-lambda0"
     )
 
     assert recipe["name"] == "cosine28"
@@ -362,6 +422,7 @@ def test_parse_sweep_recipe_reads_overrides_and_defaults():
     assert recipe["batch_size"] == 2
     assert recipe["distill_weight"] == 0.25
     assert recipe["distill_temperature"] == 2.0
+    assert recipe["distill_teacher_mode"] == "cached-lambda0"
 
 
 def test_parser_accepts_sweep_mode_and_eval_lambdas():
@@ -385,6 +446,8 @@ def test_parser_accepts_sweep_mode_and_eval_lambdas():
         "0.4",
         "--distill-temperature",
         "3",
+        "--distill-teacher-mode",
+        "cached-lambda0",
         "--sweep-recipe",
         "hold56:schedule=ramp-then-hold,steps=56",
     ])
@@ -398,4 +461,23 @@ def test_parser_accepts_sweep_mode_and_eval_lambdas():
     assert args.restore_best_checkpoint is True
     assert args.distill_weight == 0.4
     assert args.distill_temperature == 3.0
+    assert args.distill_teacher_mode == "cached-lambda0"
     assert args.sweep_recipe == ["hold56:schedule=ramp-then-hold,steps=56"]
+
+
+def test_swap_to_packed_2bit_linear_accepts_hybrid_targets():
+    from examples.pack_qwen import dtype_from_name, dtype_to_name, normalize_target_modules, swap_to_packed_2bit_linear
+    from neuro_symbolic import FusedPacked2BitLinear
+
+    model = TinyQwen(layers=1)
+
+    swapped = swap_to_packed_2bit_linear(model, target_modules=("gate_proj", "q_proj"))
+
+    assert normalize_target_modules(("q_proj", "gate_proj")) == ("gate_proj", "q_proj")
+    assert dtype_to_name(torch.bfloat16) == "bfloat16"
+    assert dtype_from_name("bfloat16") is torch.bfloat16
+    assert swapped == 2
+    assert isinstance(model.model.layers[0].self_attn.q_proj, FusedPacked2BitLinear)
+    assert isinstance(model.model.layers[0].mlp.gate_proj, FusedPacked2BitLinear)
+    assert isinstance(model.model.layers[0].self_attn.k_proj, nn.Linear)
+    assert isinstance(model.model.layers[0].mlp.up_proj, nn.Linear)
