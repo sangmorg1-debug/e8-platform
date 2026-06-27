@@ -1,0 +1,758 @@
+{
+  "mode": "qwen-adapter-smoke",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "target_family": "qkv_gate",
+  "target_modules": [
+    "gate_proj",
+    "k_proj",
+    "q_proj",
+    "v_proj"
+  ],
+  "scaling_mode": "mean",
+  "train_objective": "mixed-lm-qa-sft",
+  "mixed_qa_ratio": 0.67,
+  "adapter_rank": 8,
+  "adapter_alpha": 16.0,
+  "adapter_lr": 5e-05,
+  "swapped_modules": 112,
+  "added_adapters": 112,
+  "trainable_adapter_tensors": 224,
+  "trainable_adapter_parameters": 2523136,
+  "reference_lambda0": {
+    "loss": 5.815496802330017,
+    "perplexity": 335.4580383300781,
+    "batches": 8,
+    "tokens": 512
+  },
+  "zero_shot_lambda1": {
+    "loss": 11.037256956100464,
+    "perplexity": 62146.9609375,
+    "batches": 8,
+    "tokens": 512
+  },
+  "source_adapter_lambda1": {
+    "loss": 9.109752893447876,
+    "perplexity": 9043.0576171875,
+    "batches": 8,
+    "tokens": 512
+  },
+  "source_generation_quality": {
+    "count": 12,
+    "exact_substring_rate": 0.0,
+    "avg_token_overlap_f1": 0.029766903718086022,
+    "avg_expected_token_recall": 0.019229446164430685,
+    "records": [
+      {
+        "id": "qa-0004-validation",
+        "category": "validation",
+        "prompt": "Why should longer Project N training use held-out validation?",
+        "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+        "generated": ",,,,,, is,,,,,,, is,,,,, is,, is,, is, is,, is",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 7,
+          "expected_tokens": 18,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0009-architecture",
+        "category": "architecture",
+        "prompt": "Why did Project N stop trying full ternary everything for now?",
+        "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+        "generated": ",,,,,,,, is,,,,,,,,,,, is,,,, is,, is,,,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 4,
+          "expected_tokens": 17,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0014-kernels",
+        "category": "kernels",
+        "prompt": "What packed inference bug was fixed during the hybrid proof?",
+        "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+        "generated": ",,,,,,,,, is,,,,,,,,,, is,,, is,,, is,,,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 4,
+          "expected_tokens": 19,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0019-objective",
+        "category": "objective",
+        "prompt": "What does answer-only QA-SFT mask out?",
+        "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+        "generated": ".... is,,, is,, is,,,, is,,,, is, is,,, is, is,,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.07407407407407407,
+          "expected_token_recall": 0.05263157894736842,
+          "generated_tokens": 8,
+          "expected_tokens": 19,
+          "overlap_tokens": 1
+        }
+      },
+      {
+        "id": "qa-0024-objective",
+        "category": "objective",
+        "prompt": "What held-out metric is the current optimization target?",
+        "expected": "The current target is held-out generation quality, measured with exact substring, token-overlap F1, and expected-token recall.",
+        "generated": ",,,,,,,,,, is,,,,,,,,,, is,,,,, is,,,,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.09090909090909091,
+          "expected_token_recall": 0.05263157894736842,
+          "generated_tokens": 3,
+          "expected_tokens": 19,
+          "overlap_tokens": 1
+        }
+      },
+      {
+        "id": "qa-0029-data",
+        "category": "data",
+        "prompt": "What kind of corpus is qwen_eval_corpus_v1?",
+        "expected": "It is a deterministic local engineering corpus built from Project N documents and curated prompt-answer rows.",
+        "generated": ",,,,,,, is,,,,, is,,,,, is,, is,,, is, is,,,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.08695652173913045,
+          "expected_token_recall": 0.058823529411764705,
+          "generated_tokens": 6,
+          "expected_tokens": 17,
+          "overlap_tokens": 1
+        }
+      },
+      {
+        "id": "qa-0034-generation",
+        "category": "generation",
+        "prompt": "What does token-overlap F1 measure?",
+        "expected": "Token-overlap F1 balances generated-token precision and expected-token recall using lexical token overlap.",
+        "generated": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,, is,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 15,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0039-distillation",
+        "category": "distillation",
+        "prompt": "Why did Project N prefer cached lambda-zero distillation for the hybrid baseline?",
+        "expected": "Cached lambda-zero distillation was faster, stable, and recovered the attention_gate hybrid better than the earlier broad target attempts.",
+        "generated": ",,,,,, is,,,,,,,,,, is,,, is,, is,,, is,, is",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 6,
+          "expected_tokens": 19,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0044-architecture",
+        "category": "architecture",
+        "prompt": "Why leave up_proj and down_proj full precision for now?",
+        "expected": "Prior ablations showed MLP compression was the hardest part, and leaving up_proj and down_proj full precision preserved more quality.",
+        "generated": ",,,,,, is, is,,,, is,,,,, is, is,,, is, is,, is,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 8,
+          "expected_tokens": 19,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0049-packing",
+        "category": "packing",
+        "prompt": "What does a small pack/reload loss delta mean?",
+        "expected": "A small pack/reload loss delta means serialization and packed inference are not introducing a major extra regression.",
+        "generated": ",,,,,,,,,, is,,,,,,,,,,,,,,, is,,,,,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 2,
+          "expected_tokens": 18,
+          "overlap_tokens": 0
+        }
+      },
+      {
+        "id": "qa-0054-vram",
+        "category": "vram",
+        "prompt": "What does optimizer_state_entries report?",
+        "expected": "optimizer_state_entries reports how many parameter states the block-cycling optimizer is currently holding.",
+        "generated": ",,,,,,,,,,,, is,,,,,, is,,,,, is,,,, is,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.10526315789473685,
+          "expected_token_recall": 0.06666666666666667,
+          "generated_tokens": 4,
+          "expected_tokens": 13,
+          "overlap_tokens": 1
+        }
+      },
+      {
+        "id": "qa-0059-release",
+        "category": "release",
+        "prompt": "What has Project N already proven mechanically?",
+        "expected": "Project N has mechanically proven Qwen layer surgery, hybrid BitLinear recovery, block-cycling VRAM control, and packed reload checks under the 6GB target.",
+        "generated": "... is,,,,,,, is,,,,,, is,,,, is,, is,,, is,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 6,
+          "expected_tokens": 23,
+          "overlap_tokens": 0
+        }
+      }
+    ]
+  },
+  "quality": {
+    "zero_shot_loss_delta": 5.221760153770447,
+    "trained_loss_delta": 3.294256091117859,
+    "zero_shot_regressed_vs_reference": true,
+    "trained_beats_zero_shot": true,
+    "trained_beats_reference": false,
+    "recovered_zero_shot_regression_fraction": 0.36912918362610087
+  },
+  "training": {
+    "steps": 56,
+    "checkpoint_selection": "generation",
+    "distill_weight": 0.5,
+    "distill_temperature": 2.0,
+    "distill_teacher_mode": "cached-lambda0",
+    "distill_token_mode": "context",
+    "min_generation_score_to_continue": 0.05,
+    "cached_teacher_rows": 24,
+    "eval_checkpoints": [
+      {
+        "step": 28,
+        "loss": 9.109752893447876,
+        "perplexity": 9043.0576171875,
+        "batches": 8,
+        "tokens": 512,
+        "zero_shot_loss_delta": 5.221760153770447,
+        "trained_loss_delta": 3.294256091117859,
+        "zero_shot_regressed_vs_reference": true,
+        "trained_beats_zero_shot": true,
+        "trained_beats_reference": false,
+        "recovered_zero_shot_regression_fraction": 0.36912918362610087,
+        "generation_quality": {
+          "count": 12,
+          "exact_substring_rate": 0.0,
+          "avg_token_overlap_f1": 0.011728395061728396,
+          "avg_expected_token_recall": 0.0076388888888888895,
+          "records": [
+            {
+              "id": "qa-0003-training",
+              "category": "training",
+              "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+              "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+              "generated": ",,,,,,,,,,,,,,,,,, is,,,,, is,,,,-,-",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 2,
+                "expected_tokens": 23,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0008-vram",
+              "category": "vram",
+              "prompt": "What is the Project N consumer-GPU memory target?",
+              "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+              "generated": "...,,,,,, is,,,,, is,,,, is,, is,, is, is, is,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.07407407407407408,
+                "expected_token_recall": 0.05,
+                "generated_tokens": 7,
+                "expected_tokens": 20,
+                "overlap_tokens": 1
+              }
+            },
+            {
+              "id": "qa-0013-evaluation",
+              "category": "evaluation",
+              "prompt": "Why is the larger corpus split-labeled?",
+              "expected": "Split labels let training use train rows while validation and test rows remain held out for checkpoint selection and generation checks.",
+              "generated": ",,,,,,,,,, is,,,,,, is,,,, is, is,,, is, is,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 6,
+                "expected_tokens": 21,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0018-objective",
+              "category": "objective",
+              "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+              "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+              "generated": ",,,,,,, is,,,,,, is,,,,, is,,,, is, is,,, is",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.06666666666666667,
+                "expected_token_recall": 0.041666666666666664,
+                "generated_tokens": 6,
+                "expected_tokens": 24,
+                "overlap_tokens": 1
+              }
+            },
+            {
+              "id": "qa-0023-objective",
+              "category": "objective",
+              "prompt": "Why keep document LM batches in the mixed objective?",
+              "expected": "Document LM batches help preserve general next-token behavior while QA batches teach prompt-answer completion.",
+              "generated": ",,,,,,,,, is,,,,,,,,,,,, is,,, is,, is, is",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 5,
+                "expected_tokens": 16,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0028-data",
+              "category": "data",
+              "prompt": "Why should Project N avoid training on test prompts?",
+              "expected": "Training on test prompts would leak the final generation gate and make the quality result untrustworthy.",
+              "generated": "..,, is,,,, is, is,,,, is,,, is,, is,, is, is, is,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 9,
+                "expected_tokens": 16,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0033-generation",
+              "category": "generation",
+              "prompt": "What does expected-token recall measure?",
+              "expected": "Expected-token recall measures how much of the reference answer's token set appears in the generated answer.",
+              "generated": "..,,,,,,,,, is,,,,,,,,,,,,,, is,,,,,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 2,
+                "expected_tokens": 18,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0038-distillation",
+              "category": "distillation",
+              "prompt": "What is cached lambda-zero distillation?",
+              "expected": "Cached lambda-zero distillation records lambda 0 teacher logits before training and reuses them during lambda 1 recovery.",
+              "generated": "..,,,,,,,, is,,,,,, is,,,, is,, is,,, is,,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 5,
+                "expected_tokens": 18,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0043-architecture",
+              "category": "architecture",
+              "prompt": "Which modules are left full precision in the attention_gate baseline?",
+              "expected": "The baseline leaves up_proj, down_proj, embeddings, normalization layers, and lm_head full precision.",
+              "generated": ",,,,,,, is,,,,,,,,,,, is,, is,,, is,, is,,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 5,
+                "expected_tokens": 12,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0048-packing",
+              "category": "packing",
+              "prompt": "What does pack/reload loss equivalence prove?",
+              "expected": "It proves the saved packed artifact reloads with nearly the same measured loss as the in-memory compressed model.",
+              "generated": ".,,,,,,,,,, is,,,,,,,,,, is,,,,,, is,,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 3,
+                "expected_tokens": 19,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0053-vram",
+              "category": "vram",
+              "prompt": "Why does block cycling help with VRAM?",
+              "expected": "Block cycling keeps optimizer state for only the active layer block instead of maintaining full optimizer state for all compressed layers.",
+              "generated": ",,,,,,,,,, is,,,,,,,,,,,, is,,, is,, is,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 4,
+                "expected_tokens": 21,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0058-release",
+              "category": "release",
+              "prompt": "Can Project N currently claim real-world model quality?",
+              "expected": "No. It can claim promising compression mechanics under 6GB, but real-world model quality requires much stronger held-out generation results.",
+              "generated": ",,,, is,,,,,, is,,,,,,,,,, is,,, is,, is,,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 5,
+                "expected_tokens": 21,
+                "overlap_tokens": 0
+              }
+            }
+          ]
+        },
+        "generation_selection_score": 0.019367283950617285
+      }
+    ],
+    "best_eval_checkpoint": {
+      "step": 28,
+      "loss": 9.109752893447876,
+      "perplexity": 9043.0576171875,
+      "batches": 8,
+      "tokens": 512,
+      "zero_shot_loss_delta": 5.221760153770447,
+      "trained_loss_delta": 3.294256091117859,
+      "zero_shot_regressed_vs_reference": true,
+      "trained_beats_zero_shot": true,
+      "trained_beats_reference": false,
+      "recovered_zero_shot_regression_fraction": 0.36912918362610087,
+      "generation_quality": {
+        "count": 12,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.011728395061728396,
+        "avg_expected_token_recall": 0.0076388888888888895,
+        "records": [
+          {
+            "id": "qa-0003-training",
+            "category": "training",
+            "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+            "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+            "generated": ",,,,,,,,,,,,,,,,,, is,,,,, is,,,,-,-",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 2,
+              "expected_tokens": 23,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0008-vram",
+            "category": "vram",
+            "prompt": "What is the Project N consumer-GPU memory target?",
+            "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+            "generated": "...,,,,,, is,,,,, is,,,, is,, is,, is, is, is,",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.07407407407407408,
+              "expected_token_recall": 0.05,
+              "generated_tokens": 7,
+              "expected_tokens": 20,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0013-evaluation",
+            "category": "evaluation",
+            "prompt": "Why is the larger corpus split-labeled?",
+            "expected": "Split labels let training use train rows while validation and test rows remain held out for checkpoint selection and generation checks.",
+            "generated": ",,,,,,,,,, is,,,,,, is,,,, is, is,,, is, is,",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 6,
+              "expected_tokens": 21,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0018-objective",
+            "category": "objective",
+            "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+            "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+            "generated": ",,,,,,, is,,,,,, is,,,,, is,,,, is, is,,, is",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.06666666666666667,
+              "expected_token_recall": 0.041666666666666664,
+              "generated_tokens": 6,
+              "expected_tokens": 24,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0023-objective",
+            "category": "objective",
+            "prompt": "Why keep document LM batches in the mixed objective?",
+            "expected": "Document LM batches help preserve general next-token behavior while QA batches teach prompt-answer completion.",
+            "generated": ",,,,,,,,, is,,,,,,,,,,,, is,,, is,, is, is",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 5,
+              "expected_tokens": 16,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0028-data",
+            "category": "data",
+            "prompt": "Why should Project N avoid training on test prompts?",
+            "expected": "Training on test prompts would leak the final generation gate and make the quality result untrustworthy.",
+            "generated": "..,, is,,,, is, is,,,, is,,, is,, is,, is, is, is,",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 9,
+              "expected_tokens": 16,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0033-generation",
+            "category": "generation",
+            "prompt": "What does expected-token recall measure?",
+            "expected": "Expected-token recall measures how much of the reference answer's token set appears in the generated answer.",
+            "generated": "..,,,,,,,,, is,,,,,,,,,,,,,, is,,,,,",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 2,
+              "expected_tokens": 18,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0038-distillation",
+            "category": "distillation",
+            "prompt": "What is cached lambda-zero distillation?",
+            "expected": "Cached lambda-zero distillation records lambda 0 teacher logits before training and reuses them during lambda 1 recovery.",
+            "generated": "..,,,,,,,, is,,,,,, is,,,, is,, is,,, is,,",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 5,
+              "expected_tokens": 18,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0043-architecture",
+            "category": "architecture",
+            "prompt": "Which modules are left full precision in the attention_gate baseline?",
+            "expected": "The baseline leaves up_proj, down_proj, embeddings, normalization layers, and lm_head full precision.",
+            "generated": ",,,,,,, is,,,,,,,,,,, is,, is,,, is,, is,,",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 5,
+              "expected_tokens": 12,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0048-packing",
+            "category": "packing",
+            "prompt": "What does pack/reload loss equivalence prove?",
+            "expected": "It proves the saved packed artifact reloads with nearly the same measured loss as the in-memory compressed model.",
+            "generated": ".,,,,,,,,,, is,,,,,,,,,, is,,,,,, is,,",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 3,
+              "expected_tokens": 19,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0053-vram",
+            "category": "vram",
+            "prompt": "Why does block cycling help with VRAM?",
+            "expected": "Block cycling keeps optimizer state for only the active layer block instead of maintaining full optimizer state for all compressed layers.",
+            "generated": ",,,,,,,,,, is,,,,,,,,,,,, is,,, is,, is,",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 4,
+              "expected_tokens": 21,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0058-release",
+            "category": "release",
+            "prompt": "Can Project N currently claim real-world model quality?",
+            "expected": "No. It can claim promising compression mechanics under 6GB, but real-world model quality requires much stronger held-out generation results.",
+            "generated": ",,,, is,,,,,, is,,,,,,,,,, is,,, is,, is,,",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 5,
+              "expected_tokens": 21,
+              "overlap_tokens": 0
+            }
+          }
+        ]
+      },
+      "generation_selection_score": 0.019367283950617285
+    },
+    "stopped_early": true,
+    "stopped_early_at_step": 28,
+    "stopped_early_reason": "generation_selection_score 0.0194 < threshold 0.0500",
+    "elapsed_seconds": 72.97108010000375,
+    "losses": [
+      14.36941909790039,
+      13.659363746643066,
+      14.020190238952637,
+      13.341106414794922,
+      13.576807022094727,
+      12.94339370727539,
+      12.829131126403809,
+      11.899361610412598,
+      12.957130432128906,
+      11.332212448120117,
+      10.722451210021973,
+      12.654729843139648,
+      11.932235717773438,
+      11.376249313354492,
+      12.412034034729004,
+      11.427672386169434,
+      11.977039337158203,
+      11.736065864562988,
+      11.729410171508789,
+      10.990724563598633,
+      12.157488822937012,
+      10.809309005737305,
+      10.121421813964844,
+      11.909282684326172,
+      11.301400184631348,
+      10.788406372070312,
+      11.903708457946777,
+      10.868871688842773
+    ],
+    "task_losses": [
+      10.88504409790039,
+      10.737488746643066,
+      10.457690238952637,
+      10.309856414794922,
+      10.654932022094727,
+      9.67776870727539,
+      9.641631126403809,
+      9.039986610412598,
+      9.347755432128906,
+      8.222837448120117,
+      8.456826210021973,
+      9.389104843139648,
+      8.650985717773438,
+      8.813749313354492,
+      9.005784034729004,
+      8.787047386169434,
+      9.383289337158203,
+      8.657940864562988,
+      8.760660171508789,
+      8.350099563598633,
+      8.751238822937012,
+      7.8405585289001465,
+      8.027671813964844,
+      8.846782684326172,
+      8.223275184631348,
+      8.413406372070312,
+      8.731833457946777,
+      8.431371688842773
+    ],
+    "distill_losses": [
+      6.96875,
+      5.84375,
+      7.125,
+      6.0625,
+      5.84375,
+      6.53125,
+      6.375,
+      5.71875,
+      7.21875,
+      6.21875,
+      4.53125,
+      6.53125,
+      6.5625,
+      5.125,
+      6.8125,
+      5.28125,
+      5.1875,
+      6.15625,
+      5.9375,
+      5.28125,
+      6.8125,
+      5.9375,
+      4.1875,
+      6.125,
+      6.15625,
+      4.75,
+      6.34375,
+      4.875
+    ],
+    "final_loss": 10.868871688842773,
+    "final_task_loss": 8.431371688842773,
+    "final_distill_loss": 4.875
+  },
+  "adapter_save_reload_proof": null,
+  "stopped_early": true,
+  "source_peak": {
+    "allocated_mb": 1172.47314453125,
+    "reserved_mb": 1860.0,
+    "peak_allocated_mb": 1716.646484375,
+    "peak_reserved_mb": 1860.0
+  }
+}

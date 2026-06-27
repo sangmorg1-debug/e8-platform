@@ -1,0 +1,646 @@
+{
+  "mode": "qwen-baseline-compare",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "corpus_jsonl": "e:/N/benchmarks/qwen_eval_corpus_v3.jsonl",
+  "eval_split": "validation",
+  "generation_split": "validation",
+  "generation_records": 12,
+  "max_new_tokens": 32,
+  "results": [
+    {
+      "name": "full-bfloat16",
+      "status": "ok",
+      "loss": {
+        "loss": 5.815496802330017,
+        "perplexity": 335.4580383300781,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 12,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.17555510481798864,
+        "avg_expected_token_recall": 0.21638505230467472,
+        "records": [
+          {
+            "id": "qa-0003-training",
+            "category": "training",
+            "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+            "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+            "generated": "What is the difference between the teacher model and the student model in this context? What is the role of the teacher model in this context? What is the role",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.18867924528301885,
+              "expected_token_recall": 0.21739130434782608,
+              "generated_tokens": 30,
+              "expected_tokens": 23,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0008-vram",
+            "category": "vram",
+            "prompt": "What is the Project N consumer-GPU memory target?",
+            "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+            "generated": "What is the purpose of this target? What are the key features of this target? What are the benefits of using this target? What are the limitations of this",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.20408163265306123,
+              "expected_token_recall": 0.25,
+              "generated_tokens": 29,
+              "expected_tokens": 20,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0013-evaluation",
+            "category": "evaluation",
+            "prompt": "Why is the larger corpus split-labeled?",
+            "expected": "Split labels let training use train rows while validation and test rows remain held out for checkpoint selection and generation checks.",
+            "generated": "What is the purpose of this split-labeling? What is the purpose of the split-labeling in the context of the dataset? What is the purpose of the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.04081632653061224,
+              "expected_token_recall": 0.047619047619047616,
+              "generated_tokens": 28,
+              "expected_tokens": 21,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0018-objective",
+            "category": "objective",
+            "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+            "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+            "generated": "What is the difference between the two approaches?\n\nThe question is about the difference between using QA-SFT and only changing the checkpoint selection. The answer should be in",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.3018867924528302,
+              "expected_token_recall": 0.3333333333333333,
+              "generated_tokens": 29,
+              "expected_tokens": 24,
+              "overlap_tokens": 8
+            }
+          },
+          {
+            "id": "qa-0023-objective",
+            "category": "objective",
+            "prompt": "Why keep document LM batches in the mixed objective?",
+            "expected": "Document LM batches help preserve general next-token behavior while QA batches teach prompt-answer completion.",
+            "generated": "What is the purpose of the mixed objective in the document LM? What is the purpose of the mixed objective in the document LM? What is the purpose of the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08695652173913045,
+              "expected_token_recall": 0.125,
+              "generated_tokens": 30,
+              "expected_tokens": 16,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0028-data",
+            "category": "data",
+            "prompt": "Why should Project N avoid training on test prompts?",
+            "expected": "Training on test prompts would leak the final generation gate and make the quality result untrustworthy.",
+            "generated": "What are the benefits of using test prompts in training models? What are the potential risks of using test prompts in training models? What are the best practices for using",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.21739130434782608,
+              "expected_token_recall": 0.3125,
+              "generated_tokens": 30,
+              "expected_tokens": 16,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0033-generation",
+            "category": "generation",
+            "prompt": "What does expected-token recall measure?",
+            "expected": "Expected-token recall measures how much of the reference answer's token set appears in the generated answer.",
+            "generated": "How is it related to the concept of memory? What is the difference between expected-token recall and memory? What is the difference between expected-token recall and memory?",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.3404255319148936,
+              "expected_token_recall": 0.4444444444444444,
+              "generated_tokens": 29,
+              "expected_tokens": 18,
+              "overlap_tokens": 8
+            }
+          },
+          {
+            "id": "qa-0038-distillation",
+            "category": "distillation",
+            "prompt": "What is cached lambda-zero distillation?",
+            "expected": "Cached lambda-zero distillation records lambda 0 teacher logits before training and reuses them during lambda 1 recovery.",
+            "generated": "How does it work?\n\nCached lambda-zero distillation (C-LZD) is a method for distilling quantum states from a quantum system. It is a",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1904761904761905,
+              "expected_token_recall": 0.2222222222222222,
+              "generated_tokens": 24,
+              "expected_tokens": 18,
+              "overlap_tokens": 4
+            }
+          },
+          {
+            "id": "qa-0043-architecture",
+            "category": "architecture",
+            "prompt": "Which modules are left full precision in the attention_gate baseline?",
+            "expected": "The baseline leaves up_proj, down_proj, embeddings, normalization layers, and lm_head full precision.",
+            "generated": "- Quora\n- Quora\n- Quora\n- Quora\n- Quora\n- Quora\n- Quora\n- Quora",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 8,
+              "expected_tokens": 12,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0048-packing",
+            "category": "packing",
+            "prompt": "What does pack/reload loss equivalence prove?",
+            "expected": "It proves the saved packed artifact reloads with nearly the same measured loss as the in-memory compressed model.",
+            "generated": "How does it relate to the concept of a \"pack\" in the context of a game? Also, what is the difference between a \"pack\" and a",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2222222222222222,
+              "expected_token_recall": 0.2631578947368421,
+              "generated_tokens": 26,
+              "expected_tokens": 19,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0053-vram",
+            "category": "vram",
+            "prompt": "Why does block cycling help with VRAM?",
+            "expected": "Block cycling keeps optimizer state for only the active layer block instead of maintaining full optimizer state for all compressed layers.",
+            "generated": "What are the benefits of using block cycling in VR?\n\nBlock cycling is a technique used in VR that involves cycling through a block of data, such as a block",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.19607843137254902,
+              "expected_token_recall": 0.23809523809523808,
+              "generated_tokens": 30,
+              "expected_tokens": 21,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0058-release",
+            "category": "release",
+            "prompt": "Can Project N currently claim real-world model quality?",
+            "expected": "No. It can claim promising compression mechanics under 6GB, but real-world model quality requires much stronger held-out generation results.",
+            "generated": "How can we determine this? What are the implications of this claim on the project's future? What are the possible causes of the discrepancy between the model's performance",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.11764705882352941,
+              "expected_token_recall": 0.14285714285714285,
+              "generated_tokens": 30,
+              "expected_tokens": 21,
+              "overlap_tokens": 3
+            }
+          }
+        ]
+      },
+      "load_seconds": 9.319392900011735,
+      "peak_allocated_mb": 1273.14599609375,
+      "peak_reserved_mb": 1310.0,
+      "memory": {
+        "allocated_mb": 1145.0185546875,
+        "reserved_mb": 1310.0,
+        "peak_allocated_mb": 1273.14599609375,
+        "peak_reserved_mb": 1310.0
+      }
+    },
+    {
+      "name": "bitsandbytes-8bit",
+      "status": "ok",
+      "loss": {
+        "loss": 5.835944175720215,
+        "perplexity": 342.3878479003906,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 12,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.16961597270565765,
+        "avg_expected_token_recall": 0.20489365018827263,
+        "records": [
+          {
+            "id": "qa-0003-training",
+            "category": "training",
+            "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+            "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+            "generated": "What is the difference between the teacher model and the student model in this context? What is the role of the teacher model in this context? What is the role",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.18867924528301885,
+              "expected_token_recall": 0.21739130434782608,
+              "generated_tokens": 30,
+              "expected_tokens": 23,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0008-vram",
+            "category": "vram",
+            "prompt": "What is the Project N consumer-GPU memory target?",
+            "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+            "generated": "What is the purpose of this target? What are the key features of this target? What are the benefits of using this target? What are the limitations of this",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.20408163265306123,
+              "expected_token_recall": 0.25,
+              "generated_tokens": 29,
+              "expected_tokens": 20,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0013-evaluation",
+            "category": "evaluation",
+            "prompt": "Why is the larger corpus split-labeled?",
+            "expected": "Split labels let training use train rows while validation and test rows remain held out for checkpoint selection and generation checks.",
+            "generated": "What is the purpose of the split-labeled corpus? What is the purpose of the split-labeled dataset? What is the purpose of the split-labeled dataset",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.041666666666666664,
+              "expected_token_recall": 0.047619047619047616,
+              "generated_tokens": 27,
+              "expected_tokens": 21,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0018-objective",
+            "category": "objective",
+            "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+            "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+            "generated": "What is the difference between QA-SFT and SFT?\n\nThe question is about the difference between QA-SFT and SFT. The answer should be in Chinese",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.24000000000000002,
+              "expected_token_recall": 0.25,
+              "generated_tokens": 26,
+              "expected_tokens": 24,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0023-objective",
+            "category": "objective",
+            "prompt": "Why keep document LM batches in the mixed objective?",
+            "expected": "Document LM batches help preserve general next-token behavior while QA batches teach prompt-answer completion.",
+            "generated": "What is the purpose of the LM batch? What is the purpose of the LM batch in the mixed objective? What is the purpose of the LM batch in the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.04347826086956522,
+              "expected_token_recall": 0.0625,
+              "generated_tokens": 30,
+              "expected_tokens": 16,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0028-data",
+            "category": "data",
+            "prompt": "Why should Project N avoid training on test prompts?",
+            "expected": "Training on test prompts would leak the final generation gate and make the quality result untrustworthy.",
+            "generated": "What are the benefits of using test prompts in training models? What are the potential risks of using test prompts in training models? What are the benefits of using test",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.21739130434782608,
+              "expected_token_recall": 0.3125,
+              "generated_tokens": 30,
+              "expected_tokens": 16,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0033-generation",
+            "category": "generation",
+            "prompt": "What does expected-token recall measure?",
+            "expected": "Expected-token recall measures how much of the reference answer's token set appears in the generated answer.",
+            "generated": "How is it measured? What is the difference between expected-token recall and expected-token prediction? What is the difference between expected-token prediction and expected-token recall? What",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2978723404255319,
+              "expected_token_recall": 0.3888888888888889,
+              "generated_tokens": 29,
+              "expected_tokens": 18,
+              "overlap_tokens": 7
+            }
+          },
+          {
+            "id": "qa-0038-distillation",
+            "category": "distillation",
+            "prompt": "What is cached lambda-zero distillation?",
+            "expected": "Cached lambda-zero distillation records lambda 0 teacher logits before training and reuses them during lambda 1 recovery.",
+            "generated": "How does it work?\n\nCached lambda-zero distillation (C-LZD) is a method for distilling a lambda-zero (zeroth-order) distribution from",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.3,
+              "expected_token_recall": 0.3333333333333333,
+              "generated_tokens": 22,
+              "expected_tokens": 18,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0043-architecture",
+            "category": "architecture",
+            "prompt": "Which modules are left full precision in the attention_gate baseline?",
+            "expected": "The baseline leaves up_proj, down_proj, embeddings, normalization layers, and lm_head full precision.",
+            "generated": "- Quora\n- Quora\n- Quora\n- Quora\n- Quora\n- Quora\n- Quora\n- Quora",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 8,
+              "expected_tokens": 12,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0048-packing",
+            "category": "packing",
+            "prompt": "What does pack/reload loss equivalence prove?",
+            "expected": "It proves the saved packed artifact reloads with nearly the same measured loss as the in-memory compressed model.",
+            "generated": "How does it relate to the concept of the \"pack\" in the context of the game? Also, what is the difference between the \"pack\" and the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2222222222222222,
+              "expected_token_recall": 0.2631578947368421,
+              "generated_tokens": 26,
+              "expected_tokens": 19,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0053-vram",
+            "category": "vram",
+            "prompt": "Why does block cycling help with VRAM?",
+            "expected": "Block cycling keeps optimizer state for only the active layer block instead of maintaining full optimizer state for all compressed layers.",
+            "generated": "What are the benefits of using block cycling in VR?\n\nBlock cycling is a technique used in VR that involves cycling through different blocks of data in a 3D",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.19999999999999998,
+              "expected_token_recall": 0.23809523809523808,
+              "generated_tokens": 29,
+              "expected_tokens": 21,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0058-release",
+            "category": "release",
+            "prompt": "Can Project N currently claim real-world model quality?",
+            "expected": "No. It can claim promising compression mechanics under 6GB, but real-world model quality requires much stronger held-out generation results.",
+            "generated": "How can we determine this? What are the implications of this claim on the project's future? What are the possible solutions to this issue? What are the possible",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08,
+              "expected_token_recall": 0.09523809523809523,
+              "generated_tokens": 29,
+              "expected_tokens": 21,
+              "overlap_tokens": 2
+            }
+          }
+        ]
+      },
+      "load_seconds": 3.9325525000022026,
+      "peak_allocated_mb": 1204.33349609375,
+      "peak_reserved_mb": 1250.0,
+      "memory": {
+        "allocated_mb": 759.30712890625,
+        "reserved_mb": 1250.0,
+        "peak_allocated_mb": 1204.33349609375,
+        "peak_reserved_mb": 1250.0
+      }
+    },
+    {
+      "name": "bitsandbytes-4bit-nf4",
+      "status": "ok",
+      "loss": {
+        "loss": 5.9023356437683105,
+        "perplexity": 365.89105224609375,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 12,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.1561999507914761,
+        "avg_expected_token_recall": 0.19155039622001865,
+        "records": [
+          {
+            "id": "qa-0003-training",
+            "category": "training",
+            "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+            "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+            "generated": "What is the difference between the two models? How does the teacher model compare to the student model? What is the role of the teacher in this process? What",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.19230769230769232,
+              "expected_token_recall": 0.21739130434782608,
+              "generated_tokens": 29,
+              "expected_tokens": 23,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0008-vram",
+            "category": "vram",
+            "prompt": "What is the Project N consumer-GPU memory target?",
+            "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+            "generated": "How does it relate to the project's goals? What are the key features of the project? What is the project's status and future plan? What are the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.24489795918367346,
+              "expected_token_recall": 0.3,
+              "generated_tokens": 29,
+              "expected_tokens": 20,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0013-evaluation",
+            "category": "evaluation",
+            "prompt": "Why is the larger corpus split-labeled?",
+            "expected": "Split labels let training use train rows while validation and test rows remain held out for checkpoint selection and generation checks.",
+            "generated": "What is the purpose of this split? What is the impact of this split on the model's performance? What are the implications for the future of the model?",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08,
+              "expected_token_recall": 0.09523809523809523,
+              "generated_tokens": 29,
+              "expected_tokens": 21,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0018-objective",
+            "category": "objective",
+            "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+            "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+            "generated": "What are the implications for the model's performance?\n\nThe question is about the difference between using QA-SFT and just changing the checkpoint selection. The answer is that",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.37735849056603776,
+              "expected_token_recall": 0.4166666666666667,
+              "generated_tokens": 29,
+              "expected_tokens": 24,
+              "overlap_tokens": 10
+            }
+          },
+          {
+            "id": "qa-0023-objective",
+            "category": "objective",
+            "prompt": "Why keep document LM batches in the mixed objective?",
+            "expected": "Document LM batches help preserve general next-token behavior while QA batches teach prompt-answer completion.",
+            "generated": "What are the implications for the overall performance of the system? How can we improve the system to make it more efficient and effective? What are the possible future directions",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 30,
+              "expected_tokens": 16,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0028-data",
+            "category": "data",
+            "prompt": "Why should Project N avoid training on test prompts?",
+            "expected": "Training on test prompts would leak the final generation gate and make the quality result untrustworthy.",
+            "generated": "What are the benefits of using test prompts in training models for language models?\n\nAs a language model, I can't understand the test prompts. I need to know",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.22222222222222224,
+              "expected_token_recall": 0.3125,
+              "generated_tokens": 29,
+              "expected_tokens": 16,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0033-generation",
+            "category": "generation",
+            "prompt": "What does expected-token recall measure?",
+            "expected": "Expected-token recall measures how much of the reference answer's token set appears in the generated answer.",
+            "generated": "How does it relate to the concept of memory? What is the relationship between expected-token and the concept of memory? What is the difference between expected-token and the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2916666666666667,
+              "expected_token_recall": 0.3888888888888889,
+              "generated_tokens": 30,
+              "expected_tokens": 18,
+              "overlap_tokens": 7
+            }
+          },
+          {
+            "id": "qa-0038-distillation",
+            "category": "distillation",
+            "prompt": "What is cached lambda-zero distillation?",
+            "expected": "Cached lambda-zero distillation records lambda 0 teacher logits before training and reuses them during lambda 1 recovery.",
+            "generated": "How does it relate to the concept of quantum information theory?\n\nThis is a question that has been on the list of the top 100 questions for the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 28,
+              "expected_tokens": 18,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0043-architecture",
+            "category": "architecture",
+            "prompt": "Which modules are left full precision in the attention_gate baseline?",
+            "expected": "The baseline leaves up_proj, down_proj, embeddings, normalization layers, and lm_head full precision.",
+            "generated": "How does the attention mechanism work in this case? What is the impact of the attention mechanism on the model's performance? What are the implications for the model's",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.04444444444444444,
+              "expected_token_recall": 0.06666666666666667,
+              "generated_tokens": 30,
+              "expected_tokens": 12,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0048-packing",
+            "category": "packing",
+            "prompt": "What does pack/reload loss equivalence prove?",
+            "expected": "It proves the saved packed artifact reloads with nearly the same measured loss as the in-memory compressed model.",
+            "generated": "How does it relate to the concept of the \"equivalence\" in the context of the concept of the \"equivalence\" in the context of the concept of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2222222222222222,
+              "expected_token_recall": 0.2631578947368421,
+              "generated_tokens": 26,
+              "expected_tokens": 19,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0053-vram",
+            "category": "vram",
+            "prompt": "Why does block cycling help with VRAM?",
+            "expected": "Block cycling keeps optimizer state for only the active layer block instead of maintaining full optimizer state for all compressed layers.",
+            "generated": "What are the benefits of using VRAM in a computer? What are the pros and cons of using VRAM? What are the pros and cons of using a",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08163265306122448,
+              "expected_token_recall": 0.09523809523809523,
+              "generated_tokens": 28,
+              "expected_tokens": 21,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0058-release",
+            "category": "release",
+            "prompt": "Can Project N currently claim real-world model quality?",
+            "expected": "No. It can claim promising compression mechanics under 6GB, but real-world model quality requires much stronger held-out generation results.",
+            "generated": "How can we improve the model quality for the next step? What is the best way to evaluate the model quality? What is the best way to evaluate the model",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.11764705882352941,
+              "expected_token_recall": 0.14285714285714285,
+              "generated_tokens": 30,
+              "expected_tokens": 21,
+              "overlap_tokens": 3
+            }
+          }
+        ]
+      },
+      "load_seconds": 1.9892679000040516,
+      "peak_allocated_mb": 967.22900390625,
+      "peak_reserved_mb": 1070.0,
+      "memory": {
+        "allocated_mb": 522.1015625,
+        "reserved_mb": 1070.0,
+        "peak_allocated_mb": 967.22900390625,
+        "peak_reserved_mb": 1070.0
+      }
+    }
+  ],
+  "summary": {
+    "successful": 3,
+    "failed": 0,
+    "best_generation": {
+      "name": "full-bfloat16",
+      "score": 0.3919401571226634
+    },
+    "lowest_peak_mb": {
+      "name": "bitsandbytes-4bit-nf4",
+      "peak_allocated_mb": 967.22900390625
+    }
+  }
+}

@@ -66,6 +66,10 @@ TARGET_FAMILIES = {
     "gate": ("gate_proj",),
     "up": ("up_proj",),
     "down": ("down_proj",),
+    # intermediate families between qkv and full attention_gate
+    "qkv_output": tuple(sorted(("k_proj", "q_proj", "v_proj", "o_proj"))),
+    "qkv_gate": tuple(sorted(("k_proj", "q_proj", "v_proj", "gate_proj"))),
+    # full combinations
     "attention_gate": tuple(sorted((*ATTENTION_TARGETS, "gate_proj"))),
     "attention_up": tuple(sorted((*ATTENTION_TARGETS, "up_proj"))),
     "attention_down": tuple(sorted((*ATTENTION_TARGETS, "down_proj"))),
@@ -73,6 +77,8 @@ TARGET_FAMILIES = {
     "attention_gate_down": tuple(sorted((*ATTENTION_TARGETS, "gate_proj", "down_proj"))),
     "attention_up_down": tuple(sorted((*ATTENTION_TARGETS, "up_proj", "down_proj"))),
 }
+
+
 DEFAULT_QUALITY_TEXTS = [
     "Project N studies whether ternary BitLinear weights can make language model fine tuning fit on consumer GPUs.",
     "The experiment keeps embeddings and the language modeling head in full precision while projection matrices are compressed.",
@@ -1126,21 +1132,33 @@ def summarize_quality_report(report: dict[str, object], recipe: dict[str, object
     }
 
 
+def safe_print(text: str) -> None:
+    """Print *text* to stdout safely, encoding with fallback if CP1252/etc. fails."""
+    try:
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+    except UnicodeEncodeError:
+        enc = sys.stdout.encoding or "utf-8"
+        sys.stdout.write(text.encode(enc, errors="replace").decode(enc) + "\n")
+        sys.stdout.flush()
+
+
 def print_report(report: dict[str, object]) -> None:
-    print("\n" + "=" * 88)
-    print("QWEN VRAM SMOKE REPORT")
-    print("=" * 88)
+    safe_print("\n" + "=" * 88)
+    safe_print("QWEN VRAM SMOKE REPORT")
+    safe_print("=" * 88)
     for key, value in report.items():
         if isinstance(value, dict):
-            print(f"{key}:")
+            safe_print(f"{key}:")
             for inner_key, inner_value in value.items():
                 if isinstance(inner_value, float):
-                    print(f"  {inner_key}: {inner_value:.2f}")
+                    safe_print(f"  {inner_key}: {inner_value:.2f}")
                 else:
-                    print(f"  {inner_key}: {inner_value}")
+                    safe_print(f"  {inner_key}: {inner_value}")
         else:
-            print(f"{key}: {value}")
-    print("=" * 88)
+            safe_print(f"{key}: {value}")
+    safe_print("=" * 88)
+
 
 
 def json_safe_report(value):
