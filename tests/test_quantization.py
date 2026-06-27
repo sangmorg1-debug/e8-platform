@@ -101,6 +101,30 @@ def test_bit_linear_median_scaling_mode():
     default_layer = BitLinear(16, 8, bias=False)
     assert default_layer.scaling_mode == "mean"
 
+
+def test_bit_linear_row_mean_scaling_mode_returns_per_output_scale():
+    layer = BitLinear(3, 2, bias=False, scaling_mode="row-mean")
+    with torch.no_grad():
+        layer.weight.copy_(torch.tensor([[1.0, 3.0, 5.0], [-2.0, 0.0, 4.0]]))
+
+    w_quant, gamma = layer.quantize_weights()
+
+    assert gamma.shape == (2, 1)
+    assert torch.allclose(gamma, torch.tensor([[3.0], [2.0]]))
+    assert torch.equal(w_quant, torch.tensor([[0.0, 1.0, 1.0], [-1.0, 0.0, 1.0]]))
+
+
+def test_bit_linear_row_median_scaling_mode_returns_per_output_scale():
+    layer = BitLinear(3, 2, bias=False, scaling_mode="row-median")
+    with torch.no_grad():
+        layer.weight.copy_(torch.tensor([[1.0, 3.0, 5.0], [-2.0, 0.0, 4.0]]))
+
+    _, gamma = layer.quantize_weights()
+
+    assert gamma.shape == (2, 1)
+    assert torch.allclose(gamma, torch.tensor([[3.0], [2.0]]))
+
+
 def test_bit_linear_apply_rmsnorm_false_matches_plain_linear_at_lambda_zero():
     """A BitLinear grafted onto an already-pretrained model (e.g. Qwen3, which
     has its own RMSNorm/q_norm/k_norm around these projections) must reproduce

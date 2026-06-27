@@ -29,6 +29,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from neuro_symbolic import (
     BitLinear,
     BlockCyclingOptimizer,
+    QWEN3_BITLINEAR_TARGETS,
     collect_bitlinear_layer_blocks,
     register_block_cycling_hooks,
     set_bitlinear_lambda,
@@ -46,6 +47,14 @@ SUPPORTED_SCHEDULES = (
     "full-ternary",
     "two-stage",
 )
+SUPPORTED_SCALING_MODES = ("mean", "median", "row-mean", "row-median")
+TARGET_FAMILIES = {
+    "all": tuple(sorted(QWEN3_BITLINEAR_TARGETS)),
+    "attention": ("k_proj", "o_proj", "q_proj", "v_proj"),
+    "mlp": ("down_proj", "gate_proj", "up_proj"),
+    "qkv": ("k_proj", "q_proj", "v_proj"),
+    "output": ("o_proj",),
+}
 DEFAULT_QUALITY_TEXTS = [
     "Project N studies whether ternary BitLinear weights can make language model fine tuning fit on consumer GPUs.",
     "The experiment keeps embeddings and the language modeling head in full precision while projection matrices are compressed.",
@@ -86,6 +95,13 @@ def freeze_non_bitlinear(model: nn.Module) -> None:
                 param.requires_grad = True
 
 
+def target_modules_for_family(family: str) -> tuple[str, ...]:
+    try:
+        return TARGET_FAMILIES[family]
+    except KeyError as exc:
+        raise ValueError(f"Unsupported target family {family!r}; choose one of {tuple(TARGET_FAMILIES)}.") from exc
+
+
 def prepare_qwen_for_block_cycling(
     model: nn.Module,
     *,
@@ -93,9 +109,16 @@ def prepare_qwen_for_block_cycling(
     lambda_value: float = 0.0,
     lr: float = 1e-3,
     inactive_lr: float = 1e-5,
+    target_modules=QWEN3_BITLINEAR_TARGETS,
+    scaling_mode: str = "mean",
 ) -> QwenBlockCyclingSetup:
     """Prepare a Qwen/Llama-shaped model for one-block-at-a-time training."""
-    swapped = swap_linear_to_bitlinear(model, use_checkpoint=use_checkpoint)
+    swapped = swap_linear_to_bitlinear(
+        model,
+        target_modules=target_modules,
+        use_checkpoint=use_checkpoint,
+        scaling_mode=scaling_mode,
+    )
     freeze_non_bitlinear(model)
     set_bitlinear_lambda(model, lambda_value)
 
@@ -315,6 +338,59 @@ def evaluate_lambda_curve(
     return curve
 
 
+def capture_bitlinear_weights(model: nn.Module) -> list[dict[str, torch.Tensor | None]]:
+    snapshots = []
+    for module in model.modules():
+        if isinstance(module, BitLinear):
+            snapshots.append(
+                {
+                    "weight": module.weight.detach().cpu().clone(),
+                    "bias": module.bias.detach().cpu().clone() if module.bias is not None else None,
+                }
+            )
+    return snapshots
+
+
+def restore_bitlinear_weights(model: nn.Module, snapshot: list[dict[str, torch.Tensor | None]]) -> None:
+    modules = [module for module in model.modules() if isinstance(module, BitLinear)]
+    if len(modules) != len(snapshot):
+        raise ValueError(f"Snapshot has {len(snapshot)} BitLinear weights, but model has {len(modules)}.")
+    with torch.no_grad():
+        for module, state in zip(modules, snapshot):
+            weight = state["weight"]
+            if weight is None:
+                raise ValueError("BitLinear checkpoint is missing a weight tensor.")
+            module.weight.copy_(weight.to(device=module.weight.device, dtype=module.weight.dtype))
+            bias = state["bias"]
+            if module.bias is not None:
+                if bias is None:
+                    raise ValueError("BitLinear checkpoint is missing a bias tensor.")
+                module.bias.copy_(bias.to(device=module.bias.device, dtype=module.bias.dtype))
+
+
+def choose_better_eval_checkpoint(
+    current: dict[str, object] | None,
+    candidate: dict[str, object],
+) -> dict[str, object]:
+    if current is None:
+        return candidate
+
+    candidate_recovery = float(candidate["recovered_zero_shot_regression_fraction"])
+    current_recovery = float(current["recovered_zero_shot_regression_fraction"])
+    if candidate_recovery > current_recovery:
+        return candidate
+    if math.isclose(candidate_recovery, current_recovery, abs_tol=1e-12) and float(candidate["loss"]) < float(current["loss"]):
+        return candidate
+    return current
+
+
+def should_eval_checkpoint(step: int, steps: int, interval: int) -> bool:
+    if interval <= 0:
+        return False
+    step_number = step + 1
+    return step_number % interval == 0 or step_number == steps
+
+
 def quality_gate_summary(reference_loss: float, zero_shot_loss: float, trained_loss: float) -> dict[str, object]:
     zero_delta = zero_shot_loss - reference_loss
     trained_delta = trained_loss - reference_loss
@@ -340,10 +416,21 @@ def run_tiny_training_steps(
     lambda_start: float,
     lambda_end: float,
     schedule: str = "linear",
+    eval_batches: torch.Tensor | None = None,
+    reference_loss: float | None = None,
+    zero_shot_loss: float | None = None,
+    eval_checkpoint_every: int = 0,
+    restore_best_checkpoint: bool = False,
 ) -> dict[str, object]:
+    if eval_checkpoint_every > 0 and (eval_batches is None or reference_loss is None or zero_shot_loss is None):
+        raise ValueError("eval_batches, reference_loss, and zero_shot_loss are required when eval_checkpoint_every > 0.")
+
     hooks = register_block_cycling_hooks(setup.blocks, setup.optimizer)
     losses: list[float] = []
     batch_indices_seen: list[list[int]] = []
+    eval_checkpoints: list[dict[str, object]] = []
+    best_eval_checkpoint: dict[str, object] | None = None
+    best_snapshot: list[torch.Tensor] | None = None
     start = time.perf_counter()
 
     try:
@@ -368,14 +455,40 @@ def run_tiny_training_steps(
                 f"batch_indices={batch_indices} "
                 f"lambda={lam:.3f} loss={losses[-1]:.4f}"
             )
+
+            if should_eval_checkpoint(step, steps, eval_checkpoint_every):
+                set_bitlinear_lambda(model, 1.0)
+                metrics = evaluate_text_loss(model, eval_batches)
+                quality = quality_gate_summary(reference_loss, zero_shot_loss, metrics["loss"])
+                checkpoint = {"step": step + 1, **metrics, **quality}
+                eval_checkpoints.append(checkpoint)
+                chosen = choose_better_eval_checkpoint(best_eval_checkpoint, checkpoint)
+                if chosen is checkpoint:
+                    best_eval_checkpoint = checkpoint
+                    if restore_best_checkpoint:
+                        best_snapshot = capture_bitlinear_weights(model)
+                print(
+                    f"  eval_checkpoint step={step + 1}/{steps} "
+                    f"lambda=1.000 loss={metrics['loss']:.4f} "
+                    f"recovery={quality['recovered_zero_shot_regression_fraction']:.4f}"
+                )
+                model.train()
     finally:
         for hook in hooks:
             hook.remove()
+
+    if restore_best_checkpoint and best_snapshot is not None:
+        restore_bitlinear_weights(model, best_snapshot)
 
     elapsed = time.perf_counter() - start
     return {
         "steps": steps,
         "schedule": schedule,
+        "eval_checkpoint_every": eval_checkpoint_every,
+        "restore_best_checkpoint": restore_best_checkpoint,
+        "restored_best_checkpoint": bool(restore_best_checkpoint and best_snapshot is not None),
+        "eval_checkpoints": eval_checkpoints,
+        "best_eval_checkpoint": best_eval_checkpoint,
         "elapsed_seconds": elapsed,
         "losses": losses,
         "final_loss": losses[-1] if losses else None,
@@ -389,11 +502,11 @@ def parse_float_list(text: str) -> list[float]:
 
 
 def _parse_recipe_value(key: str, value: str):
-    if key in {"steps", "batch_size", "seq_len", "train_batches", "eval_batches", "rotate_every"}:
+    if key in {"steps", "batch_size", "seq_len", "train_batches", "eval_batches", "rotate_every", "eval_checkpoint_every"}:
         return int(value)
     if key in {"lr", "inactive_lr", "lambda_start", "lambda_end", "budget_mb"}:
         return float(value)
-    if key == "use_checkpoint":
+    if key in {"use_checkpoint", "restore_best_checkpoint"}:
         return value.lower() not in {"0", "false", "no", "off"}
     return value
 
@@ -429,6 +542,8 @@ def summarize_quality_report(report: dict[str, object], recipe: dict[str, object
         "name": recipe["name"],
         "dtype": report["dtype"],
         "schedule": report["schedule"],
+        "scaling_mode": report.get("scaling_mode"),
+        "target_family": report.get("target_family"),
         "steps": report["training"]["steps"],
         "lr": report.get("lr"),
         "inactive_lr": report.get("inactive_lr"),
@@ -488,6 +603,7 @@ def run_dry_run(args) -> dict[str, object]:
     model = load_qwen_model(args.model_name, dtype, device)
     after_load = cuda_memory_snapshot(device)
 
+    target_modules = target_modules_for_family(args.target_family)
     print("Preparing BitLinear surgery and BlockCyclingOptimizer...")
     setup = prepare_qwen_for_block_cycling(
         model,
@@ -495,6 +611,8 @@ def run_dry_run(args) -> dict[str, object]:
         lambda_value=args.lambda_start,
         lr=args.lr,
         inactive_lr=args.inactive_lr,
+        target_modules=target_modules,
+        scaling_mode=args.scaling_mode,
     )
     after_setup = cuda_memory_snapshot(device)
 
@@ -504,6 +622,9 @@ def run_dry_run(args) -> dict[str, object]:
         "device": str(device),
         "dtype": args.dtype,
         "use_checkpoint": args.use_checkpoint,
+        "scaling_mode": args.scaling_mode,
+        "target_family": args.target_family,
+        "target_modules": list(target_modules),
         "budget_mb": args.budget_mb,
         "under_budget": after_setup["peak_allocated_mb"] <= args.budget_mb if device.type == "cuda" else None,
         "setup": setup.summary(),
@@ -526,6 +647,7 @@ def run_train_smoke(args) -> dict[str, object]:
     model = load_qwen_model(args.model_name, dtype, device)
     after_load = cuda_memory_snapshot(device)
 
+    target_modules = target_modules_for_family(args.target_family)
     print("Preparing BitLinear surgery and BlockCyclingOptimizer...")
     setup = prepare_qwen_for_block_cycling(
         model,
@@ -533,6 +655,8 @@ def run_train_smoke(args) -> dict[str, object]:
         lambda_value=args.lambda_start,
         lr=args.lr,
         inactive_lr=args.inactive_lr,
+        target_modules=target_modules,
+        scaling_mode=args.scaling_mode,
     )
     after_setup = cuda_memory_snapshot(device)
 
@@ -563,6 +687,9 @@ def run_train_smoke(args) -> dict[str, object]:
         "batch_size": args.batch_size,
         "seq_len": args.seq_len,
         "schedule": args.schedule,
+        "scaling_mode": args.scaling_mode,
+        "target_family": args.target_family,
+        "target_modules": list(target_modules),
         "lr": args.lr,
         "inactive_lr": args.inactive_lr,
         "lambda_start": args.lambda_start,
@@ -618,6 +745,7 @@ def run_quality_smoke(args) -> dict[str, object]:
         train_batches = build_text_batches(tokenizer, texts, args.seq_len, args.train_batches, device)
         eval_batches = build_text_batches(tokenizer, list(reversed(texts)), args.seq_len, args.eval_batches, device)
 
+    target_modules = target_modules_for_family(args.target_family)
     print("Preparing BitLinear surgery and BlockCyclingOptimizer...")
     setup = prepare_qwen_for_block_cycling(
         model,
@@ -625,6 +753,8 @@ def run_quality_smoke(args) -> dict[str, object]:
         lambda_value=0.0,
         lr=args.lr,
         inactive_lr=args.inactive_lr,
+        target_modules=target_modules,
+        scaling_mode=args.scaling_mode,
     )
     after_setup = cuda_memory_snapshot(device)
 
@@ -650,6 +780,11 @@ def run_quality_smoke(args) -> dict[str, object]:
         lambda_start=args.lambda_start,
         lambda_end=args.lambda_end,
         schedule=args.schedule,
+        eval_batches=eval_batches,
+        reference_loss=reference["loss"],
+        zero_shot_loss=zero_shot["loss"],
+        eval_checkpoint_every=args.eval_checkpoint_every,
+        restore_best_checkpoint=args.restore_best_checkpoint,
     )
 
     print("Evaluating post-training loss at lambda_end...")
@@ -670,6 +805,9 @@ def run_quality_smoke(args) -> dict[str, object]:
         "batch_size": args.batch_size,
         "seq_len": args.seq_len,
         "schedule": args.schedule,
+        "scaling_mode": args.scaling_mode,
+        "target_family": args.target_family,
+        "target_modules": list(target_modules),
         "quality_split": args.quality_split,
         "train_batches": args.train_batches,
         "eval_batches": args.eval_batches,
@@ -753,6 +891,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--inactive-lr", type=float, default=1e-5)
     parser.add_argument("--schedule", choices=SUPPORTED_SCHEDULES, default="linear")
+    parser.add_argument("--scaling-mode", choices=SUPPORTED_SCALING_MODES, default="mean")
+    parser.add_argument("--target-family", choices=tuple(TARGET_FAMILIES), default="all")
     parser.add_argument("--lambda-start", type=float, default=0.0)
     parser.add_argument("--lambda-end", type=float, default=0.1)
     parser.add_argument("--batch-size", type=int, default=1)
@@ -765,6 +905,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--train-batches", type=int, default=2)
     parser.add_argument("--eval-batches", type=int, default=2)
     parser.add_argument("--eval-lambdas", default="0,0.25,0.5,0.75,1")
+    parser.add_argument("--eval-checkpoint-every", type=int, default=0)
+    parser.add_argument("--restore-best-checkpoint", action="store_true")
     parser.add_argument("--sweep-recipe", action="append", default=None)
     parser.add_argument("--recovery-target", type=float, default=0.70)
     parser.add_argument("--json-out", default=None)

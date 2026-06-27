@@ -98,6 +98,85 @@ def test_prepare_qwen_for_block_cycling_freezes_everything_except_bitlinear():
     assert not model.model.layers[0].keep_full_precision.weight.requires_grad
 
 
+def test_prepare_qwen_for_block_cycling_accepts_target_family_and_scaling_mode():
+    from examples.qwen_vram_smoke import prepare_qwen_for_block_cycling, target_modules_for_family
+
+    model = TinyQwen(layers=2)
+    mlp_targets = target_modules_for_family("mlp")
+
+    setup = prepare_qwen_for_block_cycling(
+        model,
+        use_checkpoint=False,
+        lambda_value=1.0,
+        lr=1e-3,
+        inactive_lr=0.0,
+        target_modules=mlp_targets,
+        scaling_mode="row-mean",
+    )
+
+    assert mlp_targets == ("down_proj", "gate_proj", "up_proj")
+    assert setup.swapped_modules == 2 * 3
+    assert len(setup.blocks) == 2
+    assert isinstance(model.model.layers[0].mlp.gate_proj, BitLinear)
+    assert isinstance(model.model.layers[0].mlp.up_proj, BitLinear)
+    assert isinstance(model.model.layers[0].mlp.down_proj, BitLinear)
+    assert not isinstance(model.model.layers[0].self_attn.q_proj, BitLinear)
+    assert {module.scaling_mode for module in model.modules() if isinstance(module, BitLinear)} == {"row-mean"}
+
+
+def test_capture_and_restore_bitlinear_weights():
+    from examples.qwen_vram_smoke import capture_bitlinear_weights, prepare_qwen_for_block_cycling, restore_bitlinear_weights
+
+    model = TinyQwen(layers=1)
+    prepare_qwen_for_block_cycling(
+        model,
+        use_checkpoint=False,
+        lambda_value=0.0,
+        lr=1e-3,
+        inactive_lr=0.0,
+    )
+    original = model.model.layers[0].self_attn.q_proj.weight.detach().clone()
+    snapshot = capture_bitlinear_weights(model)
+
+    with torch.no_grad():
+        model.model.layers[0].self_attn.q_proj.weight.add_(5.0)
+    restore_bitlinear_weights(model, snapshot)
+
+    assert torch.allclose(model.model.layers[0].self_attn.q_proj.weight, original)
+
+
+def test_capture_and_restore_bitlinear_bias():
+    from examples.qwen_vram_smoke import capture_bitlinear_weights, restore_bitlinear_weights
+
+    model = nn.Sequential(BitLinear(2, 2, bias=True))
+    with torch.no_grad():
+        model[0].weight.copy_(torch.tensor([[1.0, 2.0], [3.0, 4.0]]))
+        model[0].bias.copy_(torch.tensor([0.5, -0.5]))
+    original_weight = model[0].weight.detach().clone()
+    original_bias = model[0].bias.detach().clone()
+    snapshot = capture_bitlinear_weights(model)
+
+    with torch.no_grad():
+        model[0].weight.add_(10.0)
+        model[0].bias.add_(10.0)
+    restore_bitlinear_weights(model, snapshot)
+
+    assert torch.allclose(model[0].weight, original_weight)
+    assert torch.allclose(model[0].bias, original_bias)
+
+
+def test_choose_better_eval_checkpoint_prefers_recovery_then_loss():
+    from examples.qwen_vram_smoke import choose_better_eval_checkpoint
+
+    first = {"step": 1, "loss": 4.0, "recovered_zero_shot_regression_fraction": 0.5}
+    better_recovery = {"step": 2, "loss": 4.5, "recovered_zero_shot_regression_fraction": 0.6}
+    better_loss_tie = {"step": 3, "loss": 3.5, "recovered_zero_shot_regression_fraction": 0.6}
+
+    assert choose_better_eval_checkpoint(None, first) is first
+    assert choose_better_eval_checkpoint(first, better_recovery) is better_recovery
+    assert choose_better_eval_checkpoint(better_recovery, better_loss_tie) is better_loss_tie
+
+
 def test_build_text_batches_chunks_real_text_tokens():
     from examples.qwen_vram_smoke import build_text_batches
 
@@ -262,6 +341,13 @@ def test_parser_accepts_sweep_mode_and_eval_lambdas():
         "0,0.5,1",
         "--quality-split",
         "interleaved",
+        "--scaling-mode",
+        "row-mean",
+        "--target-family",
+        "mlp",
+        "--eval-checkpoint-every",
+        "28",
+        "--restore-best-checkpoint",
         "--sweep-recipe",
         "hold56:schedule=ramp-then-hold,steps=56",
     ])
@@ -269,4 +355,8 @@ def test_parser_accepts_sweep_mode_and_eval_lambdas():
     assert args.mode == "sweep"
     assert args.eval_lambdas == "0,0.5,1"
     assert args.quality_split == "interleaved"
+    assert args.scaling_mode == "row-mean"
+    assert args.target_family == "mlp"
+    assert args.eval_checkpoint_every == 28
+    assert args.restore_best_checkpoint is True
     assert args.sweep_recipe == ["hold56:schedule=ramp-then-hold,steps=56"]

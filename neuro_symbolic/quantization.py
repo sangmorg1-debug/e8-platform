@@ -101,10 +101,11 @@ class BitLinear(nn.Module):
         self.eps = eps
         # 'mean' is the original BitNet b1.58 AbsMean scheme. 'median' is the
         # BitNet b1.58 Reloaded finding: median-based gamma scaling measurably
-        # improves stability specifically for small from-scratch networks -
-        # use it there; 'mean' remains the default so existing behavior/tests
-        # are unaffected.
-        assert scaling_mode in ("mean", "median")
+        # improves stability specifically for small from-scratch networks.
+        # Row-scaled modes keep one gamma per output row, which is useful when
+        # surgically grafting ternary projections into pretrained models whose
+        # rows can have very different dynamic ranges.
+        assert scaling_mode in ("mean", "median", "row-mean", "row-median")
         self.scaling_mode = scaling_mode
         # When enabled, none of RMSNorm/quantize_weights/STE-blend's intermediate
         # tensors (w_scaled, w_quant, w_target, w_q, ...) are retained for backward -
@@ -156,7 +157,15 @@ class BitLinear(nn.Module):
 
     def quantize_weights(self) -> tuple[torch.Tensor, torch.Tensor]:
         """Quantizes the continuous latent weight into ternary weights {-1, 0, 1} and returns scale"""
-        gamma = self.weight.abs().median() if self.scaling_mode == "median" else self.weight.abs().mean()
+        abs_weight = self.weight.abs()
+        if self.scaling_mode == "median":
+            gamma = abs_weight.median()
+        elif self.scaling_mode == "row-mean":
+            gamma = abs_weight.mean(dim=1, keepdim=True)
+        elif self.scaling_mode == "row-median":
+            gamma = abs_weight.median(dim=1, keepdim=True).values
+        else:
+            gamma = abs_weight.mean()
         # Scale weight by 1/gamma, round to nearest int, clamp to [-1, 1]
         w_scaled = self.weight / (gamma + self.eps)
         w_quant = torch.round(w_scaled).clamp(-1.0, 1.0)
