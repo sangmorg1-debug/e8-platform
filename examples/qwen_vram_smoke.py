@@ -52,6 +52,7 @@ SUPPORTED_SCHEDULES = (
 SUPPORTED_SCALING_MODES = ("mean", "median", "row-mean", "row-median")
 SUPPORTED_DISTILL_TEACHER_MODES = ("online", "cached-lambda0")
 VALID_CORPUS_SPLITS = ("train", "validation", "test")
+CHECKPOINT_SELECTION_MODES = ("auto", "recovery", "generation")
 ATTENTION_TARGETS = ("k_proj", "o_proj", "q_proj", "v_proj")
 MLP_TARGETS = ("down_proj", "gate_proj", "up_proj")
 TARGET_FAMILIES = {
@@ -538,6 +539,16 @@ def evaluate_generation_quality(
     }
 
 
+def generation_quality_selection_score(generation_quality: dict[str, object] | None) -> float:
+    if not generation_quality:
+        return float("-inf")
+    return (
+        float(generation_quality.get("avg_expected_token_recall", 0.0))
+        + float(generation_quality.get("avg_token_overlap_f1", 0.0))
+        + float(generation_quality.get("exact_substring_rate", 0.0))
+    )
+
+
 def evaluate_lambda_curve(
     model: nn.Module,
     batches: torch.Tensor,
@@ -615,9 +626,29 @@ def restore_bitlinear_weights(model: nn.Module, snapshot: list[dict[str, torch.T
 def choose_better_eval_checkpoint(
     current: dict[str, object] | None,
     candidate: dict[str, object],
+    *,
+    selection_metric: str = "recovery",
 ) -> dict[str, object]:
     if current is None:
         return candidate
+    if selection_metric not in CHECKPOINT_SELECTION_MODES:
+        raise ValueError(f"Unsupported checkpoint selection metric {selection_metric!r}.")
+
+    effective_metric = selection_metric
+    if effective_metric == "auto":
+        effective_metric = (
+            "generation"
+            if "generation_selection_score" in candidate or "generation_selection_score" in current
+            else "recovery"
+        )
+
+    if effective_metric == "generation":
+        candidate_generation = float(candidate.get("generation_selection_score", float("-inf")))
+        current_generation = float(current.get("generation_selection_score", float("-inf")))
+        if candidate_generation > current_generation:
+            return candidate
+        if not math.isclose(candidate_generation, current_generation, abs_tol=1e-12):
+            return current
 
     candidate_recovery = float(candidate["recovered_zero_shot_regression_fraction"])
     current_recovery = float(current["recovered_zero_shot_regression_fraction"])
@@ -668,9 +699,15 @@ def run_tiny_training_steps(
     distill_weight: float = 0.0,
     distill_temperature: float = 2.0,
     distill_teacher_mode: str = "online",
+    eval_generation_fn=None,
+    checkpoint_selection: str = "recovery",
 ) -> dict[str, object]:
     if eval_checkpoint_every > 0 and (eval_batches is None or reference_loss is None or zero_shot_loss is None):
         raise ValueError("eval_batches, reference_loss, and zero_shot_loss are required when eval_checkpoint_every > 0.")
+    if checkpoint_selection not in CHECKPOINT_SELECTION_MODES:
+        raise ValueError(f"Unsupported checkpoint_selection {checkpoint_selection!r}.")
+    if checkpoint_selection == "generation" and eval_generation_fn is None:
+        raise ValueError("checkpoint_selection='generation' requires eval_generation_fn.")
     if distill_weight < 0:
         raise ValueError("distill_weight must be non-negative.")
     if distill_temperature <= 0:
@@ -742,8 +779,16 @@ def run_tiny_training_steps(
                 metrics = evaluate_text_loss(model, eval_batches)
                 quality = quality_gate_summary(reference_loss, zero_shot_loss, metrics["loss"])
                 checkpoint = {"step": step + 1, **metrics, **quality}
+                if eval_generation_fn is not None:
+                    generation_quality = eval_generation_fn(model)
+                    checkpoint["generation_quality"] = generation_quality
+                    checkpoint["generation_selection_score"] = generation_quality_selection_score(generation_quality)
                 eval_checkpoints.append(checkpoint)
-                chosen = choose_better_eval_checkpoint(best_eval_checkpoint, checkpoint)
+                chosen = choose_better_eval_checkpoint(
+                    best_eval_checkpoint,
+                    checkpoint,
+                    selection_metric=checkpoint_selection,
+                )
                 if chosen is checkpoint:
                     best_eval_checkpoint = checkpoint
                     if restore_best_checkpoint:
@@ -768,6 +813,7 @@ def run_tiny_training_steps(
         "eval_checkpoint_every": eval_checkpoint_every,
         "restore_best_checkpoint": restore_best_checkpoint,
         "restored_best_checkpoint": bool(restore_best_checkpoint and best_snapshot is not None),
+        "checkpoint_selection": checkpoint_selection,
         "distill_weight": distill_weight,
         "distill_temperature": distill_temperature,
         "distill_teacher_mode": distill_teacher_mode,
@@ -801,6 +847,8 @@ def _parse_recipe_value(key: str, value: str):
         "eval_checkpoint_every",
         "generation_records",
         "max_new_tokens",
+        "checkpoint_generation_records",
+        "checkpoint_max_new_tokens",
     }:
         return int(value)
     if key in {"lr", "inactive_lr", "lambda_start", "lambda_end", "budget_mb", "distill_weight", "distill_temperature"}:
@@ -1063,6 +1111,13 @@ def run_quality_smoke(args) -> dict[str, object]:
 
     if args.corpus_jsonl and args.train_split == args.eval_split:
         raise ValueError("quality-smoke corpus mode requires train_split and eval_split to be different.")
+    checkpoint_generation_records = []
+    if args.checkpoint_generation_records > 0:
+        if not corpus_rows:
+            raise ValueError("--checkpoint-generation-records requires --corpus-jsonl.")
+        checkpoint_generation_records = corpus_prompt_records(corpus_rows, args.checkpoint_generation_split)
+    if args.checkpoint_selection == "generation" and not checkpoint_generation_records:
+        raise ValueError("--checkpoint-selection generation requires --checkpoint-generation-records > 0.")
 
     target_modules = target_modules_for_family(args.target_family)
     print("Preparing BitLinear surgery and BlockCyclingOptimizer...")
@@ -1088,6 +1143,18 @@ def run_quality_smoke(args) -> dict[str, object]:
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
 
+    eval_generation_fn = None
+    if checkpoint_generation_records:
+        def eval_generation_fn(eval_model):
+            return evaluate_generation_quality(
+                eval_model,
+                tokenizer,
+                checkpoint_generation_records,
+                device,
+                max_records=args.checkpoint_generation_records,
+                max_new_tokens=args.checkpoint_max_new_tokens,
+            )
+
     print("Running short real-text lambda-ramp training smoke...")
     training = run_tiny_training_steps(
         model,
@@ -1107,6 +1174,8 @@ def run_quality_smoke(args) -> dict[str, object]:
         distill_weight=args.distill_weight,
         distill_temperature=args.distill_temperature,
         distill_teacher_mode=args.distill_teacher_mode,
+        eval_generation_fn=eval_generation_fn,
+        checkpoint_selection=args.checkpoint_selection,
     )
 
     print("Evaluating post-training loss at lambda_end...")
@@ -1148,6 +1217,10 @@ def run_quality_smoke(args) -> dict[str, object]:
         "train_split": args.train_split,
         "eval_split": args.eval_split,
         "generation_split": args.generation_split,
+        "checkpoint_selection": args.checkpoint_selection,
+        "checkpoint_generation_split": args.checkpoint_generation_split,
+        "checkpoint_generation_records": args.checkpoint_generation_records,
+        "checkpoint_max_new_tokens": args.checkpoint_max_new_tokens,
         "train_batches": args.train_batches,
         "eval_batches": args.eval_batches,
         "generation_records": args.generation_records,
@@ -1261,6 +1334,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--eval-lambdas", default="0,0.25,0.5,0.75,1")
     parser.add_argument("--eval-checkpoint-every", type=int, default=0)
     parser.add_argument("--restore-best-checkpoint", action="store_true")
+    parser.add_argument("--checkpoint-selection", choices=CHECKPOINT_SELECTION_MODES, default="recovery")
+    parser.add_argument("--checkpoint-generation-split", choices=VALID_CORPUS_SPLITS, default="validation")
+    parser.add_argument("--checkpoint-generation-records", type=int, default=0)
+    parser.add_argument("--checkpoint-max-new-tokens", type=int, default=32)
     parser.add_argument("--sweep-recipe", action="append", default=None)
     parser.add_argument("--recovery-target", type=float, default=0.70)
     parser.add_argument("--json-out", default=None)

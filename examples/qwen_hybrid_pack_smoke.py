@@ -21,6 +21,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from examples.pack_qwen import load_packed_qwen_model, save_packed_qwen_model
 from examples.qwen_vram_smoke import (
+    CHECKPOINT_SELECTION_MODES,
     MODEL_NAME,
     SUPPORTED_DISTILL_TEACHER_MODES,
     SUPPORTED_SCALING_MODES,
@@ -64,6 +65,10 @@ def validate_heldout_training_args(args) -> None:
             "Longer runs require eval checkpoint selection: set --eval-checkpoint-every > 0 "
             "and keep --restore-best-checkpoint enabled."
         )
+    if args.checkpoint_selection != "generation":
+        raise ValueError("Longer runs must use generation checkpoint selection, not loss-only recovery selection.")
+    if args.checkpoint_generation_records <= 0:
+        raise ValueError("Longer runs require --checkpoint-generation-records > 0.")
 
 
 def run_pack_smoke(args) -> dict[str, object]:
@@ -86,6 +91,7 @@ def run_pack_smoke(args) -> dict[str, object]:
 
     corpus_rows: list[dict[str, object]] = []
     generation_records: list[dict[str, object]] = []
+    checkpoint_generation_records: list[dict[str, object]] = []
     if args.corpus_jsonl:
         if args.train_split == args.eval_split:
             raise ValueError("Corpus mode requires train_split and eval_split to use different splits.")
@@ -96,9 +102,13 @@ def run_pack_smoke(args) -> dict[str, object]:
         eval_batches = build_text_batches(tokenizer, eval_texts, args.seq_len, args.eval_batches, device)
         if args.generation_records > 0:
             generation_records = corpus_prompt_records(corpus_rows, args.generation_split)
+        if args.checkpoint_generation_records > 0:
+            checkpoint_generation_records = corpus_prompt_records(corpus_rows, args.checkpoint_generation_split)
     else:
         if args.generation_records > 0:
             raise ValueError("--generation-records requires --corpus-jsonl.")
+        if args.checkpoint_generation_records > 0:
+            raise ValueError("--checkpoint-generation-records requires --corpus-jsonl.")
         texts = load_quality_texts(args.quality_text)
         if args.quality_split == "interleaved":
             train_batches = build_strided_text_batches(
@@ -122,6 +132,8 @@ def run_pack_smoke(args) -> dict[str, object]:
         else:
             train_batches = build_text_batches(tokenizer, texts, args.seq_len, args.train_batches, device)
             eval_batches = build_text_batches(tokenizer, list(reversed(texts)), args.seq_len, args.eval_batches, device)
+    if args.checkpoint_selection == "generation" and not checkpoint_generation_records:
+        raise ValueError("--checkpoint-selection generation requires --checkpoint-generation-records > 0.")
 
     target_modules = target_modules_for_family(args.target_family)
     print("Preparing BitLinear hybrid target...")
@@ -139,6 +151,18 @@ def run_pack_smoke(args) -> dict[str, object]:
     reference = evaluate_text_loss(model, eval_batches)
     set_bitlinear_lambda(model, 1.0)
     zero_shot = evaluate_text_loss(model, eval_batches)
+    eval_generation_fn = None
+    if checkpoint_generation_records:
+        def eval_generation_fn(eval_model):
+            return evaluate_generation_quality(
+                eval_model,
+                tokenizer,
+                checkpoint_generation_records,
+                device,
+                max_records=args.checkpoint_generation_records,
+                max_new_tokens=args.checkpoint_max_new_tokens,
+            )
+
     training = run_tiny_training_steps(
         model,
         setup,
@@ -157,6 +181,8 @@ def run_pack_smoke(args) -> dict[str, object]:
         distill_weight=args.distill_weight,
         distill_temperature=args.distill_temperature,
         distill_teacher_mode=args.distill_teacher_mode,
+        eval_generation_fn=eval_generation_fn,
+        checkpoint_selection=args.checkpoint_selection,
     )
 
     set_bitlinear_lambda(model, 1.0)
@@ -257,6 +283,10 @@ def run_pack_smoke(args) -> dict[str, object]:
         "generation_split": args.generation_split,
         "generation_records": args.generation_records,
         "max_new_tokens": args.max_new_tokens,
+        "checkpoint_selection": args.checkpoint_selection,
+        "checkpoint_generation_split": args.checkpoint_generation_split,
+        "checkpoint_generation_records": args.checkpoint_generation_records,
+        "checkpoint_max_new_tokens": args.checkpoint_max_new_tokens,
         "quantize_embeddings": args.quantize_embeddings,
         "pack_out": args.pack_out,
         "loss_tolerance": args.max_loss_delta,
@@ -291,6 +321,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--generation-split", choices=("train", "validation", "test"), default="test")
     parser.add_argument("--generation-records", type=int, default=0)
     parser.add_argument("--max-new-tokens", type=int, default=32)
+    parser.add_argument("--checkpoint-selection", choices=CHECKPOINT_SELECTION_MODES, default="recovery")
+    parser.add_argument("--checkpoint-generation-split", choices=("train", "validation", "test"), default="validation")
+    parser.add_argument("--checkpoint-generation-records", type=int, default=0)
+    parser.add_argument("--checkpoint-max-new-tokens", type=int, default=32)
     parser.add_argument("--target-family", choices=tuple(TARGET_FAMILIES), default="attention_gate")
     parser.add_argument("--scaling-mode", choices=SUPPORTED_SCALING_MODES, default="mean")
     parser.add_argument("--schedule", choices=SUPPORTED_SCHEDULES, default="full-ternary")

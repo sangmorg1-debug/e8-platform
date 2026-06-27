@@ -213,6 +213,40 @@ def test_choose_better_eval_checkpoint_prefers_recovery_then_loss():
     assert choose_better_eval_checkpoint(better_recovery, better_loss_tie) is better_loss_tie
 
 
+def test_generation_quality_selection_score_prefers_recall_then_f1_then_exact():
+    from examples.qwen_vram_smoke import generation_quality_selection_score
+
+    score = generation_quality_selection_score({
+        "exact_substring_rate": 0.25,
+        "avg_token_overlap_f1": 0.5,
+        "avg_expected_token_recall": 0.75,
+    })
+
+    assert score == 1.5
+
+
+def test_choose_better_eval_checkpoint_can_prioritize_generation_quality():
+    from examples.qwen_vram_smoke import choose_better_eval_checkpoint
+
+    lower_generation = {
+        "step": 1,
+        "loss": 3.0,
+        "recovered_zero_shot_regression_fraction": 0.8,
+        "generation_selection_score": 0.1,
+    }
+    better_generation = {
+        "step": 2,
+        "loss": 4.0,
+        "recovered_zero_shot_regression_fraction": 0.5,
+        "generation_selection_score": 0.4,
+    }
+
+    assert (
+        choose_better_eval_checkpoint(lower_generation, better_generation, selection_metric="generation")
+        is better_generation
+    )
+
+
 def test_build_text_batches_chunks_real_text_tokens():
     from examples.qwen_vram_smoke import build_text_batches
 
@@ -363,6 +397,14 @@ def test_parser_accepts_quality_smoke_mode():
         "test",
         "--generation-records",
         "4",
+        "--checkpoint-selection",
+        "generation",
+        "--checkpoint-generation-split",
+        "validation",
+        "--checkpoint-generation-records",
+        "2",
+        "--checkpoint-max-new-tokens",
+        "16",
     ])
 
     assert args.mode == "quality-smoke"
@@ -372,6 +414,10 @@ def test_parser_accepts_quality_smoke_mode():
     assert args.eval_split == "validation"
     assert args.generation_split == "test"
     assert args.generation_records == 4
+    assert args.checkpoint_selection == "generation"
+    assert args.checkpoint_generation_split == "validation"
+    assert args.checkpoint_generation_records == 2
+    assert args.checkpoint_max_new_tokens == 16
 
 
 def test_json_safe_report_replaces_non_finite_floats():
@@ -500,7 +546,7 @@ def test_parse_sweep_recipe_reads_overrides_and_defaults():
     recipe = parse_sweep_recipe(
         "cosine28:schedule=cosine,steps=28,lr=0.0001,inactive_lr=0,batch_size=2,"
         "distill_weight=0.25,distill_temperature=2,distill_teacher_mode=cached-lambda0,"
-        "generation_records=3,max_new_tokens=24"
+        "generation_records=3,max_new_tokens=24,checkpoint_generation_records=2,checkpoint_max_new_tokens=16"
     )
 
     assert recipe["name"] == "cosine28"
@@ -514,6 +560,8 @@ def test_parse_sweep_recipe_reads_overrides_and_defaults():
     assert recipe["distill_teacher_mode"] == "cached-lambda0"
     assert recipe["generation_records"] == 3
     assert recipe["max_new_tokens"] == 24
+    assert recipe["checkpoint_generation_records"] == 2
+    assert recipe["checkpoint_max_new_tokens"] == 16
 
 
 def test_parser_accepts_sweep_mode_and_eval_lambdas():
@@ -600,6 +648,14 @@ def test_hybrid_pack_parser_accepts_corpus_generation_and_e8_compare_options():
         "test",
         "--generation-records",
         "5",
+        "--checkpoint-selection",
+        "generation",
+        "--checkpoint-generation-split",
+        "validation",
+        "--checkpoint-generation-records",
+        "4",
+        "--checkpoint-max-new-tokens",
+        "16",
         "--max-new-tokens",
         "24",
         "--compare-e8-embeddings",
@@ -612,6 +668,10 @@ def test_hybrid_pack_parser_accepts_corpus_generation_and_e8_compare_options():
     assert args.eval_split == "validation"
     assert args.generation_split == "test"
     assert args.generation_records == 5
+    assert args.checkpoint_selection == "generation"
+    assert args.checkpoint_generation_split == "validation"
+    assert args.checkpoint_generation_records == 4
+    assert args.checkpoint_max_new_tokens == 16
     assert args.max_new_tokens == 24
     assert args.compare_e8_embeddings is True
     assert args.e8_pack_out == "artifacts/e8.pt"
@@ -627,6 +687,8 @@ def test_validate_heldout_training_args_requires_corpus_for_long_runs():
         eval_split="validation",
         eval_checkpoint_every=28,
         restore_best_checkpoint=True,
+        checkpoint_selection="generation",
+        checkpoint_generation_records=4,
     )
 
     try:
@@ -647,6 +709,8 @@ def test_validate_heldout_training_args_rejects_same_train_and_eval_split():
         eval_split="train",
         eval_checkpoint_every=28,
         restore_best_checkpoint=True,
+        checkpoint_selection="generation",
+        checkpoint_generation_records=4,
     )
 
     try:
@@ -667,6 +731,8 @@ def test_validate_heldout_training_args_requires_eval_checkpoint_restore():
         eval_split="validation",
         eval_checkpoint_every=0,
         restore_best_checkpoint=False,
+        checkpoint_selection="generation",
+        checkpoint_generation_records=4,
     )
 
     try:
@@ -690,6 +756,50 @@ def test_validate_heldout_training_args_allows_short_fixture_runs_without_corpus
     )
 
     validate_heldout_training_args(args)
+
+
+def test_validate_heldout_training_args_rejects_loss_only_long_runs():
+    from examples.qwen_hybrid_pack_smoke import validate_heldout_training_args
+
+    args = SimpleNamespace(
+        steps=168,
+        corpus_jsonl="benchmarks/qwen_eval_corpus_v1.jsonl",
+        train_split="train",
+        eval_split="validation",
+        eval_checkpoint_every=28,
+        restore_best_checkpoint=True,
+        checkpoint_selection="recovery",
+        checkpoint_generation_records=4,
+    )
+
+    try:
+        validate_heldout_training_args(args)
+    except ValueError as exc:
+        assert "generation" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_validate_heldout_training_args_requires_generation_records_for_long_runs():
+    from examples.qwen_hybrid_pack_smoke import validate_heldout_training_args
+
+    args = SimpleNamespace(
+        steps=168,
+        corpus_jsonl="benchmarks/qwen_eval_corpus_v1.jsonl",
+        train_split="train",
+        eval_split="validation",
+        eval_checkpoint_every=28,
+        restore_best_checkpoint=True,
+        checkpoint_selection="generation",
+        checkpoint_generation_records=0,
+    )
+
+    try:
+        validate_heldout_training_args(args)
+    except ValueError as exc:
+        assert "generation" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
 
 
 def test_eval_corpus_builder_emits_valid_records_across_all_splits():
