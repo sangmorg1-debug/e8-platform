@@ -14,6 +14,16 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+class _HeldoutNaturalQaAction(argparse.Action):
+    """Enable the default held-out natural QA validation slice."""
+
+    def __call__(self, parser, namespace, values, option_string=None) -> None:
+        setattr(namespace, "include_natural_qa", True)
+        setattr(namespace, "natural_qa_val_count", 8)
+
+
 DEFAULT_SOURCE_FILES = (
     "research_prompt.md",
     "ROADMAP.md",
@@ -484,24 +494,37 @@ def augmented_natural_qa_records(
     natural_records: tuple[dict[str, str], ...] | list[dict[str, str]],
     *,
     augmentations_per_record: int = 4,
+    val_count: int = 0,
 ) -> list[dict[str, object]]:
-    """Produce train-only rows from NATURAL_QA_RECORDS.
+    """Produce rows from NATURAL_QA_RECORDS.
 
-    Each record produces a base row plus up to *augmentations_per_record*
-    rows using NATURAL_AUGMENTATION_TEMPLATES.  All rows go to the train
-    split only.
+    The first *val_count* records (before augmentation) go to the
+    ``validation`` split so we have a held-out domain-general generation
+    signal.  The remaining records get a base row plus up to
+    *augmentations_per_record* train rows each.
+
+    Validation rows are never augmented.
     """
-    if augmentations_per_record <= 0:
+    if augmentations_per_record < 0:
+        raise ValueError("augmentations_per_record must be >= 0.")
+    if val_count < 0:
+        raise ValueError("val_count must be >= 0.")
+    if augmentations_per_record == 0 and val_count == 0:
         return []
     result: list[dict[str, object]] = []
     for rec_idx, rec in enumerate(natural_records):
+        is_val = rec_idx < val_count
+        split = "validation" if is_val else "train"
         result.append({
             "id": f"nat-{rec_idx:04d}-{_slug(rec['category'])}",
-            "split": "train",
+            "split": split,
             "category": rec["category"],
             "prompt": rec["prompt"],
             "expected": rec["expected"],
         })
+        if is_val:
+            # Validation rows are never augmented.
+            continue
         for aug_idx in range(min(augmentations_per_record, len(NATURAL_AUGMENTATION_TEMPLATES))):
             template = NATURAL_AUGMENTATION_TEMPLATES[aug_idx % len(NATURAL_AUGMENTATION_TEMPLATES)]
             result.append({
@@ -540,6 +563,7 @@ def build_corpus_records(
     stride_words: int = 48,
     include_natural_qa: bool = False,
     natural_qa_augmentations: int = 4,
+    natural_qa_val_count: int = 0,
 ) -> list[dict[str, object]]:
     records: list[dict[str, object]] = []
     for source_name, text in sorted(source_texts.items()):
@@ -584,6 +608,7 @@ def build_corpus_records(
         for nat_record in augmented_natural_qa_records(
             NATURAL_QA_RECORDS,
             augmentations_per_record=natural_qa_augmentations,
+            val_count=natural_qa_val_count,
         ):
             records.append(nat_record)
 
@@ -638,6 +663,27 @@ def build_parser() -> argparse.ArgumentParser:
         default=4,
         help="Number of phrasing augmentations per natural QA record (default: 4).",
     )
+    parser.add_argument(
+        "--natural-qa-val-count",
+        type=int,
+        default=0,
+        dest="natural_qa_val_count",
+        help=(
+            "Number of natural QA records (before augmentation) to assign to the "
+            "validation split instead of train (default: 0). "
+            "Use 8-10 to get a held-out domain-general generation signal. "
+            "Validation rows are never augmented."
+        ),
+    )
+    parser.add_argument(
+        "--include-heldout-natural-qa",
+        nargs=0,
+        action=_HeldoutNaturalQaAction,
+        help=(
+            "Compatibility alias for --include-natural-qa --natural-qa-val-count 8. "
+            "Use --natural-qa-val-count for explicit counts."
+        ),
+    )
     return parser
 
 
@@ -654,6 +700,7 @@ def main() -> None:
         train_prompt_augmentations=args.train_prompt_augmentations,
         include_natural_qa=args.include_natural_qa,
         natural_qa_augmentations=args.natural_qa_augmentations,
+        natural_qa_val_count=args.natural_qa_val_count,
     )
     assert_min_records(records, minimum=args.min_records)
     write_jsonl(records, out_path)

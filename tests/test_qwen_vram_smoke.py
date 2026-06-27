@@ -1002,6 +1002,37 @@ def test_eval_corpus_builder_can_disable_train_prompt_augmentation():
     assert not any(str(row["id"]).startswith("qa-aug-") for row in records)
 
 
+def test_eval_corpus_parser_supports_heldout_natural_qa_alias():
+    from examples.qwen_eval_corpus import build_parser
+
+    args = build_parser().parse_args(["--include-heldout-natural-qa"])
+
+    assert args.include_natural_qa is True
+    assert args.natural_qa_val_count == 8
+
+
+def test_eval_corpus_builder_rejects_negative_natural_qa_counts():
+    from examples.qwen_eval_corpus import augmented_natural_qa_records
+
+    records = [
+        {"category": "science", "prompt": "What is H2O?", "expected": "Water."},
+    ]
+
+    try:
+        augmented_natural_qa_records(records, augmentations_per_record=-1)
+    except ValueError as exc:
+        assert "augmentations_per_record" in str(exc)
+    else:
+        raise AssertionError("expected ValueError for negative augmentations_per_record")
+
+    try:
+        augmented_natural_qa_records(records, val_count=-1)
+    except ValueError as exc:
+        assert "val_count" in str(exc)
+    else:
+        raise AssertionError("expected ValueError for negative val_count")
+
+
 def test_baseline_compare_summarizes_success_and_failure_results():
     from examples.qwen_baseline_compare import summarize_baseline_results
 
