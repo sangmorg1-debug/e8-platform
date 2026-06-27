@@ -3,6 +3,7 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 import math
+from types import SimpleNamespace
 
 from neuro_symbolic import BitLinear, QWEN3_BITLINEAR_TARGETS
 
@@ -130,6 +131,26 @@ def test_build_text_batches_rejects_too_little_text():
         raise AssertionError("expected ValueError")
 
 
+def test_build_strided_text_batches_selects_interleaved_windows():
+    from examples.qwen_vram_smoke import build_strided_text_batches
+
+    class FakeTokenizer:
+        def __call__(self, text, add_special_tokens=False):
+            return {"input_ids": [int(part) for part in text.split()]}
+
+    batches = build_strided_text_batches(
+        FakeTokenizer(),
+        ["0 1 2 3 4 5 6 7 8 9 10 11"],
+        seq_len=2,
+        max_batches=3,
+        device=torch.device("cpu"),
+        start_window=1,
+        window_stride=2,
+    )
+
+    assert batches.tolist() == [[2, 3], [6, 7], [10, 11]]
+
+
 def test_quality_gate_summary_reports_zero_shot_and_training_deltas():
     from examples.qwen_vram_smoke import quality_gate_summary
 
@@ -174,3 +195,78 @@ def test_select_cyclic_batch_uses_all_training_rows_with_wraparound():
     assert second_indices == [2, 3]
     assert wrapped.tolist() == [[6, 7], [0, 1], [2, 3]]
     assert wrapped_indices == [3, 0, 1]
+
+
+def test_lambda_schedule_supports_named_curves():
+    from examples.qwen_vram_smoke import lambda_schedule
+
+    assert lambda_schedule(0, 5, 0.0, 1.0, "linear") == 0.0
+    assert lambda_schedule(4, 5, 0.0, 1.0, "linear") == 1.0
+    assert lambda_schedule(0, 5, 0.0, 1.0, "full-ternary") == 1.0
+    assert lambda_schedule(2, 5, 0.0, 1.0, "hold-low-then-ramp") == 0.0
+    assert lambda_schedule(4, 5, 0.0, 1.0, "hold-low-then-ramp") == 1.0
+    assert math.isclose(lambda_schedule(2, 5, 0.0, 1.0, "cosine"), 0.5, abs_tol=1e-6)
+    assert math.isclose(lambda_schedule(1, 5, 0.0, 1.0, "two-stage"), 0.25, abs_tol=1e-6)
+    assert math.isclose(lambda_schedule(2, 5, 0.0, 1.0, "two-stage"), 0.5, abs_tol=1e-6)
+    assert math.isclose(lambda_schedule(2, 5, 0.0, 1.0, "ramp-then-hold"), 1.0, abs_tol=1e-6)
+    assert math.isclose(lambda_schedule(4, 5, 0.0, 1.0, "ramp-then-hold"), 1.0, abs_tol=1e-6)
+
+
+def test_evaluate_lambda_curve_reports_recovery_at_multiple_lambdas():
+    from examples.qwen_vram_smoke import evaluate_lambda_curve
+
+    class FakeLossModel(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.probe = BitLinear(1, 1)
+
+        def forward(self, input_ids, labels=None):
+            loss = 2.0 + self.probe.lambda_t.float() * 4.0
+            return SimpleNamespace(loss=loss)
+
+    curve = evaluate_lambda_curve(
+        FakeLossModel(),
+        torch.tensor([[1, 2]]),
+        lambdas=[0.0, 0.5, 1.0],
+        reference_loss=2.0,
+        zero_shot_loss=6.0,
+    )
+
+    assert [entry["lambda"] for entry in curve] == [0.0, 0.5, 1.0]
+    assert [entry["loss"] for entry in curve] == [2.0, 4.0, 6.0]
+    assert curve[0]["recovered_zero_shot_regression_fraction"] == 1.0
+    assert curve[1]["recovered_zero_shot_regression_fraction"] == 0.5
+    assert curve[2]["recovered_zero_shot_regression_fraction"] == 0.0
+
+
+def test_parse_sweep_recipe_reads_overrides_and_defaults():
+    from examples.qwen_vram_smoke import parse_sweep_recipe
+
+    recipe = parse_sweep_recipe("cosine28:schedule=cosine,steps=28,lr=0.0001,inactive_lr=0,batch_size=2")
+
+    assert recipe["name"] == "cosine28"
+    assert recipe["schedule"] == "cosine"
+    assert recipe["steps"] == 28
+    assert recipe["lr"] == 0.0001
+    assert recipe["inactive_lr"] == 0.0
+    assert recipe["batch_size"] == 2
+
+
+def test_parser_accepts_sweep_mode_and_eval_lambdas():
+    from examples.qwen_vram_smoke import build_parser
+
+    args = build_parser().parse_args([
+        "--mode",
+        "sweep",
+        "--eval-lambdas",
+        "0,0.5,1",
+        "--quality-split",
+        "interleaved",
+        "--sweep-recipe",
+        "hold56:schedule=ramp-then-hold,steps=56",
+    ])
+
+    assert args.mode == "sweep"
+    assert args.eval_lambdas == "0,0.5,1"
+    assert args.quality_split == "interleaved"
+    assert args.sweep_recipe == ["hold56:schedule=ramp-then-hold,steps=56"]

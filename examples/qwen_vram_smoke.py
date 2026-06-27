@@ -38,6 +38,14 @@ from neuro_symbolic import (
 
 MODEL_NAME = "Qwen/Qwen3-0.6B"
 VRAM_BUDGET_MB = 6144.0
+SUPPORTED_SCHEDULES = (
+    "linear",
+    "cosine",
+    "hold-low-then-ramp",
+    "ramp-then-hold",
+    "full-ternary",
+    "two-stage",
+)
 DEFAULT_QUALITY_TEXTS = [
     "Project N studies whether ternary BitLinear weights can make language model fine tuning fit on consumer GPUs.",
     "The experiment keeps embeddings and the language modeling head in full precision while projection matrices are compressed.",
@@ -176,10 +184,79 @@ def build_text_batches(tokenizer, texts: list[str], seq_len: int, max_batches: i
     return torch.tensor(token_ids[:target_tokens], dtype=torch.long, device=device).view(max_batches, seq_len)
 
 
-def lambda_schedule(step: int, steps: int, start: float, end: float) -> float:
+def build_strided_text_batches(
+    tokenizer,
+    texts: list[str],
+    seq_len: int,
+    max_batches: int,
+    device: torch.device,
+    *,
+    start_window: int,
+    window_stride: int,
+) -> torch.Tensor:
+    if seq_len < 1:
+        raise ValueError("seq_len must be >= 1.")
+    if max_batches < 1:
+        raise ValueError("max_batches must be >= 1.")
+    if start_window < 0:
+        raise ValueError("start_window must be >= 0.")
+    if window_stride < 1:
+        raise ValueError("window_stride must be >= 1.")
+
+    last_window = start_window + window_stride * (max_batches - 1)
+    target_tokens = seq_len * (last_window + 1)
+    token_ids: list[int] = []
+    for text in texts:
+        encoded = tokenizer(text, add_special_tokens=False)
+        token_ids.extend(int(token_id) for token_id in encoded["input_ids"])
+        if len(token_ids) >= target_tokens:
+            break
+
+    if len(token_ids) < target_tokens:
+        raise ValueError(
+            f"Not enough tokenized text for {max_batches} strided batches of seq_len={seq_len}, "
+            f"start_window={start_window}, window_stride={window_stride}: "
+            f"got {len(token_ids)} tokens, need {target_tokens}."
+        )
+
+    rows = []
+    for batch_idx in range(max_batches):
+        window = start_window + batch_idx * window_stride
+        offset = window * seq_len
+        rows.append(token_ids[offset : offset + seq_len])
+    return torch.tensor(rows, dtype=torch.long, device=device)
+
+
+def lambda_schedule(step: int, steps: int, start: float, end: float, schedule: str = "linear") -> float:
     if steps <= 1:
         return end
+    if schedule not in SUPPORTED_SCHEDULES:
+        raise ValueError(f"Unsupported schedule {schedule!r}; choose one of {SUPPORTED_SCHEDULES}.")
+
     frac = step / (steps - 1)
+    if schedule == "full-ternary":
+        return end
+    if schedule == "cosine":
+        frac = 0.5 * (1.0 - math.cos(math.pi * frac))
+    elif schedule == "hold-low-then-ramp":
+        hold_until = steps // 2
+        if step <= hold_until:
+            return start
+        frac = (step - hold_until) / max(1, steps - 1 - hold_until)
+    elif schedule == "ramp-then-hold":
+        ramp_until = max(1, (steps - 1) // 2)
+        if step >= ramp_until:
+            return end
+        frac = step / ramp_until
+    elif schedule == "two-stage":
+        if step == 0:
+            return start
+        if frac < 1 / 3:
+            frac = 0.25
+        elif frac < 2 / 3:
+            frac = 0.5
+        else:
+            frac = 1.0
     return start + (end - start) * frac
 
 
@@ -222,6 +299,22 @@ def evaluate_text_loss(model: nn.Module, batches: torch.Tensor) -> dict[str, flo
     }
 
 
+def evaluate_lambda_curve(
+    model: nn.Module,
+    batches: torch.Tensor,
+    lambdas: list[float],
+    reference_loss: float,
+    zero_shot_loss: float,
+) -> list[dict[str, object]]:
+    curve = []
+    for lambda_value in lambdas:
+        set_bitlinear_lambda(model, lambda_value)
+        metrics = evaluate_text_loss(model, batches)
+        quality = quality_gate_summary(reference_loss, zero_shot_loss, metrics["loss"])
+        curve.append({"lambda": lambda_value, **metrics, **quality})
+    return curve
+
+
 def quality_gate_summary(reference_loss: float, zero_shot_loss: float, trained_loss: float) -> dict[str, object]:
     zero_delta = zero_shot_loss - reference_loss
     trained_delta = trained_loss - reference_loss
@@ -246,6 +339,7 @@ def run_tiny_training_steps(
     batch_size: int,
     lambda_start: float,
     lambda_end: float,
+    schedule: str = "linear",
 ) -> dict[str, object]:
     hooks = register_block_cycling_hooks(setup.blocks, setup.optimizer)
     losses: list[float] = []
@@ -259,7 +353,7 @@ def run_tiny_training_steps(
             if setup.optimizer.active_block_idx != block_idx:
                 setup.optimizer.set_active_block(block_idx)
 
-            lam = lambda_schedule(step, steps, lambda_start, lambda_end)
+            lam = lambda_schedule(step, steps, lambda_start, lambda_end, schedule)
             set_bitlinear_lambda(model, lam)
 
             input_ids, batch_indices = select_cyclic_batch(batch_pool, step, batch_size)
@@ -281,11 +375,68 @@ def run_tiny_training_steps(
     elapsed = time.perf_counter() - start
     return {
         "steps": steps,
+        "schedule": schedule,
         "elapsed_seconds": elapsed,
         "losses": losses,
         "final_loss": losses[-1] if losses else None,
         "batch_indices_seen": batch_indices_seen,
         "optimizer_state_entries": len(setup.optimizer.state),
+    }
+
+
+def parse_float_list(text: str) -> list[float]:
+    return [float(part.strip()) for part in text.split(",") if part.strip()]
+
+
+def _parse_recipe_value(key: str, value: str):
+    if key in {"steps", "batch_size", "seq_len", "train_batches", "eval_batches", "rotate_every"}:
+        return int(value)
+    if key in {"lr", "inactive_lr", "lambda_start", "lambda_end", "budget_mb"}:
+        return float(value)
+    if key == "use_checkpoint":
+        return value.lower() not in {"0", "false", "no", "off"}
+    return value
+
+
+def parse_sweep_recipe(spec: str) -> dict[str, object]:
+    name, _, body = spec.partition(":")
+    recipe: dict[str, object] = {"name": name}
+    if body:
+        for item in body.split(","):
+            if not item.strip():
+                continue
+            key, sep, value = item.partition("=")
+            if not sep:
+                raise ValueError(f"Invalid sweep recipe item {item!r}; expected key=value.")
+            key = key.strip().replace("-", "_")
+            recipe[key] = _parse_recipe_value(key, value.strip())
+    return recipe
+
+
+def lambda_curve_entry(curve: list[dict[str, object]], lambda_value: float) -> dict[str, object] | None:
+    for entry in curve:
+        if math.isclose(float(entry["lambda"]), lambda_value, abs_tol=1e-9):
+            return entry
+    return None
+
+
+def summarize_quality_report(report: dict[str, object], recipe: dict[str, object], recovery_target: float) -> dict[str, object]:
+    lambda_one = lambda_curve_entry(report.get("lambda_curve", []), 1.0)
+    quality_at_one = lambda_one if lambda_one is not None else report["quality"]
+    peak_mb = report["after_training"]["peak_allocated_mb"]
+    recovery = quality_at_one["recovered_zero_shot_regression_fraction"]
+    return {
+        "name": recipe["name"],
+        "dtype": report["dtype"],
+        "schedule": report["schedule"],
+        "steps": report["training"]["steps"],
+        "lr": report.get("lr"),
+        "inactive_lr": report.get("inactive_lr"),
+        "lambda_1_loss": quality_at_one["loss"] if "loss" in quality_at_one else report["trained_lambda_end"]["loss"],
+        "recovery_at_lambda_1": recovery,
+        "peak_allocated_mb": peak_mb,
+        "under_budget": report["under_budget"],
+        "target_met": bool(report["under_budget"] and recovery >= recovery_target),
     }
 
 
@@ -399,6 +550,7 @@ def run_train_smoke(args) -> dict[str, object]:
         batch_size=args.batch_size,
         lambda_start=args.lambda_start,
         lambda_end=args.lambda_end,
+        schedule=args.schedule,
     )
     after_training = cuda_memory_snapshot(device)
 
@@ -410,6 +562,11 @@ def run_train_smoke(args) -> dict[str, object]:
         "use_checkpoint": args.use_checkpoint,
         "batch_size": args.batch_size,
         "seq_len": args.seq_len,
+        "schedule": args.schedule,
+        "lr": args.lr,
+        "inactive_lr": args.inactive_lr,
+        "lambda_start": args.lambda_start,
+        "lambda_end": args.lambda_end,
         "budget_mb": args.budget_mb,
         "under_budget": after_training["peak_allocated_mb"] <= args.budget_mb if device.type == "cuda" else None,
         "setup": setup.summary(),
@@ -438,8 +595,28 @@ def run_quality_smoke(args) -> dict[str, object]:
     after_load = cuda_memory_snapshot(device)
 
     texts = load_quality_texts(args.quality_text)
-    train_batches = build_text_batches(tokenizer, texts, args.seq_len, args.train_batches, device)
-    eval_batches = build_text_batches(tokenizer, list(reversed(texts)), args.seq_len, args.eval_batches, device)
+    if args.quality_split == "interleaved":
+        train_batches = build_strided_text_batches(
+            tokenizer,
+            texts,
+            args.seq_len,
+            args.train_batches,
+            device,
+            start_window=0,
+            window_stride=2,
+        )
+        eval_batches = build_strided_text_batches(
+            tokenizer,
+            texts,
+            args.seq_len,
+            args.eval_batches,
+            device,
+            start_window=1,
+            window_stride=2,
+        )
+    else:
+        train_batches = build_text_batches(tokenizer, texts, args.seq_len, args.train_batches, device)
+        eval_batches = build_text_batches(tokenizer, list(reversed(texts)), args.seq_len, args.eval_batches, device)
 
     print("Preparing BitLinear surgery and BlockCyclingOptimizer...")
     setup = prepare_qwen_for_block_cycling(
@@ -472,11 +649,15 @@ def run_quality_smoke(args) -> dict[str, object]:
         batch_size=args.batch_size,
         lambda_start=args.lambda_start,
         lambda_end=args.lambda_end,
+        schedule=args.schedule,
     )
 
     print("Evaluating post-training loss at lambda_end...")
     set_bitlinear_lambda(model, args.lambda_end)
     trained = evaluate_text_loss(model, eval_batches)
+    print(f"Evaluating post-training lambda curve: {args.eval_lambdas}...")
+    eval_lambdas = parse_float_list(args.eval_lambdas)
+    lambda_curve = evaluate_lambda_curve(model, eval_batches, eval_lambdas, reference["loss"], zero_shot["loss"])
     after_training = cuda_memory_snapshot(device)
 
     quality = quality_gate_summary(reference["loss"], zero_shot["loss"], trained["loss"])
@@ -488,14 +669,21 @@ def run_quality_smoke(args) -> dict[str, object]:
         "use_checkpoint": args.use_checkpoint,
         "batch_size": args.batch_size,
         "seq_len": args.seq_len,
+        "schedule": args.schedule,
+        "quality_split": args.quality_split,
         "train_batches": args.train_batches,
         "eval_batches": args.eval_batches,
+        "lr": args.lr,
+        "inactive_lr": args.inactive_lr,
+        "lambda_start": args.lambda_start,
+        "lambda_end": args.lambda_end,
         "budget_mb": args.budget_mb,
         "under_budget": after_training["peak_allocated_mb"] <= args.budget_mb if device.type == "cuda" else None,
         "setup": setup.summary(),
         "reference_lambda0": reference,
         "zero_shot_lambda1": zero_shot,
         "trained_lambda_end": trained,
+        "lambda_curve": lambda_curve,
         "quality": quality,
         "training": training,
         "after_load": after_load,
@@ -506,9 +694,57 @@ def run_quality_smoke(args) -> dict[str, object]:
     return report
 
 
+def default_sweep_recipes() -> list[str]:
+    common = "steps=28,lr=0.0001,inactive_lr=0,lambda_start=0,lambda_end=1"
+    return [
+        f"linear28:schedule=linear,{common}",
+        f"cosine28:schedule=cosine,{common}",
+        f"hold28:schedule=hold-low-then-ramp,{common}",
+        "ramp_hold56:schedule=ramp-then-hold,steps=56,lr=0.0001,inactive_lr=0,lambda_start=0,lambda_end=1",
+        f"two_stage28:schedule=two-stage,{common}",
+        "full28:schedule=full-ternary,steps=28,lr=0.0001,inactive_lr=0,lambda_start=1,lambda_end=1",
+    ]
+
+
+def run_sweep(args) -> dict[str, object]:
+    recipes = [parse_sweep_recipe(spec) for spec in (args.sweep_recipe or default_sweep_recipes())]
+    reports = []
+    summary = []
+
+    for recipe in recipes:
+        recipe_args = argparse.Namespace(**vars(args))
+        recipe_args.mode = "quality-smoke"
+        recipe_args.json_out = None
+        for key, value in recipe.items():
+            if key != "name":
+                setattr(recipe_args, key, value)
+
+        print("\n" + "#" * 88)
+        print(f"SWEEP RECIPE: {recipe['name']}")
+        print("#" * 88)
+        report = run_quality_smoke(recipe_args)
+        reports.append({"recipe": recipe, "report": report})
+        summary.append(summarize_quality_report(report, recipe, args.recovery_target))
+
+    best = max(summary, key=lambda row: row["recovery_at_lambda_1"]) if summary else None
+    sweep_report = {
+        "mode": "sweep",
+        "model_name": args.model_name,
+        "quality_text": args.quality_text,
+        "eval_lambdas": parse_float_list(args.eval_lambdas),
+        "recovery_target": args.recovery_target,
+        "budget_mb": args.budget_mb,
+        "summary": summary,
+        "best": best,
+        "reports": reports,
+    }
+    print_report({"mode": "sweep", "best": best, "summary": summary})
+    return sweep_report
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("dry-run", "train-smoke", "quality-smoke"), default="dry-run")
+    parser.add_argument("--mode", choices=("dry-run", "train-smoke", "quality-smoke", "sweep"), default="dry-run")
     parser.add_argument("--model-name", default=MODEL_NAME)
     parser.add_argument("--dtype", choices=("float32", "float16", "bfloat16"), default="float32")
     parser.add_argument("--budget-mb", type=float, default=VRAM_BUDGET_MB)
@@ -516,6 +752,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.set_defaults(use_checkpoint=True)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--inactive-lr", type=float, default=1e-5)
+    parser.add_argument("--schedule", choices=SUPPORTED_SCHEDULES, default="linear")
     parser.add_argument("--lambda-start", type=float, default=0.0)
     parser.add_argument("--lambda-end", type=float, default=0.1)
     parser.add_argument("--batch-size", type=int, default=1)
@@ -524,8 +761,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--rotate-every", type=int, default=1)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--quality-text", default=None)
+    parser.add_argument("--quality-split", choices=("edge", "interleaved"), default="edge")
     parser.add_argument("--train-batches", type=int, default=2)
     parser.add_argument("--eval-batches", type=int, default=2)
+    parser.add_argument("--eval-lambdas", default="0,0.25,0.5,0.75,1")
+    parser.add_argument("--sweep-recipe", action="append", default=None)
+    parser.add_argument("--recovery-target", type=float, default=0.70)
     parser.add_argument("--json-out", default=None)
     return parser
 
@@ -536,8 +777,10 @@ def main() -> None:
         report = run_dry_run(args)
     elif args.mode == "train-smoke":
         report = run_train_smoke(args)
-    else:
+    elif args.mode == "quality-smoke":
         report = run_quality_smoke(args)
+    else:
+        report = run_sweep(args)
     write_json_report(report, args.json_out)
 
 
