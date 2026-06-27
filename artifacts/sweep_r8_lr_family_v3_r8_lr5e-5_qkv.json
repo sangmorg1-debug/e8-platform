@@ -1,0 +1,563 @@
+{
+  "mode": "qwen-adapter-smoke",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "target_family": "qkv",
+  "target_modules": [
+    "k_proj",
+    "q_proj",
+    "v_proj"
+  ],
+  "scaling_mode": "mean",
+  "train_objective": "mixed-lm-qa-sft",
+  "mixed_qa_ratio": 0.67,
+  "adapter_rank": 8,
+  "adapter_alpha": 16.0,
+  "adapter_lr": 5e-05,
+  "swapped_modules": 84,
+  "added_adapters": 84,
+  "trainable_adapter_tensors": 168,
+  "trainable_adapter_parameters": 1605632,
+  "reference_lambda0": {
+    "loss": 5.815496802330017,
+    "perplexity": 335.4580383300781,
+    "batches": 8,
+    "tokens": 512
+  },
+  "zero_shot_lambda1": {
+    "loss": 9.351183772087097,
+    "perplexity": 11512.4453125,
+    "batches": 8,
+    "tokens": 512
+  },
+  "source_adapter_lambda1": {
+    "loss": 7.917689323425293,
+    "perplexity": 2745.419921875,
+    "batches": 8,
+    "tokens": 512
+  },
+  "source_generation_quality": {
+    "count": 4,
+    "exact_substring_rate": 0.0,
+    "avg_token_overlap_f1": 0.0894079700509249,
+    "avg_expected_token_recall": 0.09502923976608187,
+    "records": [
+      {
+        "id": "qa-0004-validation",
+        "category": "validation",
+        "prompt": "Why should longer Project N training use held-out validation?",
+        "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+        "generated": "Let me check the following: let me check the code for the validation, but the code, and the validation, and the code, let me check, and",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.09090909090909093,
+          "expected_token_recall": 0.1111111111111111,
+          "generated_tokens": 26,
+          "expected_tokens": 18,
+          "overlap_tokens": 2
+        }
+      },
+      {
+        "id": "qa-0009-architecture",
+        "category": "architecture",
+        "prompt": "Why did Project N stop trying full ternary everything for now?",
+        "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+        "generated": "Let, the, the, the, the, the, the, the, the, the, the, the, the, the, the, the,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.11764705882352941,
+          "expected_token_recall": 0.1111111111111111,
+          "generated_tokens": 16,
+          "expected_tokens": 17,
+          "overlap_tokens": 2
+        }
+      },
+      {
+        "id": "qa-0014-kernels",
+        "category": "kernels",
+        "prompt": "What packed inference bug was fixed during the hybrid proof?",
+        "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+        "generated": "Let me be the? Let me be the. Let me be. Let me be. Let me be. I'm. Let me be. I'm.",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.04651162790697675,
+          "expected_token_recall": 0.05263157894736842,
+          "generated_tokens": 24,
+          "expected_tokens": 19,
+          "overlap_tokens": 1
+        }
+      },
+      {
+        "id": "qa-0019-objective",
+        "category": "objective",
+        "prompt": "What does answer-only QA-SFT mask out?",
+        "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+        "generated": "Let me be the, I'm, and, I'm, the, and, the, and, I'm, the, and I'm, the,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.10256410256410256,
+          "expected_token_recall": 0.10526315789473684,
+          "generated_tokens": 20,
+          "expected_tokens": 19,
+          "overlap_tokens": 2
+        }
+      }
+    ]
+  },
+  "quality": {
+    "zero_shot_loss_delta": 3.53568696975708,
+    "trained_loss_delta": 2.102192521095276,
+    "zero_shot_regressed_vs_reference": true,
+    "trained_beats_zero_shot": true,
+    "trained_beats_reference": false,
+    "recovered_zero_shot_regression_fraction": 0.40543590564531584
+  },
+  "training": {
+    "steps": 56,
+    "checkpoint_selection": "generation",
+    "distill_weight": 0.5,
+    "distill_temperature": 2.0,
+    "distill_teacher_mode": "cached-lambda0",
+    "distill_token_mode": "context",
+    "min_generation_score_to_continue": 0.05,
+    "cached_teacher_rows": 24,
+    "eval_checkpoints": [
+      {
+        "step": 28,
+        "loss": 8.236689746379852,
+        "perplexity": 3777.01611328125,
+        "batches": 8,
+        "tokens": 512,
+        "zero_shot_loss_delta": 3.53568696975708,
+        "trained_loss_delta": 2.421192944049835,
+        "zero_shot_regressed_vs_reference": true,
+        "trained_beats_zero_shot": true,
+        "trained_beats_reference": false,
+        "recovered_zero_shot_regression_fraction": 0.31521286676117044,
+        "generation_quality": {
+          "count": 4,
+          "exact_substring_rate": 0.0,
+          "avg_token_overlap_f1": 0.04706533776301219,
+          "avg_expected_token_recall": 0.04257246376811594,
+          "records": [
+            {
+              "id": "qa-0003-training",
+              "category": "training",
+              "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+              "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+              "generated": "Let me. The. The. I'm. The. Let me. The. The. The. The. I'm. Let. I'm. The",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.09523809523809525,
+                "expected_token_recall": 0.08695652173913043,
+                "generated_tokens": 19,
+                "expected_tokens": 23,
+                "overlap_tokens": 2
+              }
+            },
+            {
+              "id": "qa-0008-vram",
+              "category": "vram",
+              "prompt": "What is the Project N consumer-GPU memory target?",
+              "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+              "generated": "2020202020202020202020202020202",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 20,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0013-evaluation",
+              "category": "evaluation",
+              "prompt": "Why is the larger corpus split-labeled?",
+              "expected": "Split labels let training use train rows while validation and test rows remain held out for checkpoint selection and generation checks.",
+              "generated": "(2000000000000000000000000000000",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 21,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0018-objective",
+              "category": "objective",
+              "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+              "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+              "generated": "and of the, and of the, and of, and, and of, and, and, and, of, and, of, and, of,",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0930232558139535,
+                "expected_token_recall": 0.08333333333333333,
+                "generated_tokens": 19,
+                "expected_tokens": 24,
+                "overlap_tokens": 2
+              }
+            }
+          ]
+        },
+        "generation_selection_score": 0.08963780153112813
+      },
+      {
+        "step": 56,
+        "loss": 7.917689323425293,
+        "perplexity": 2745.419921875,
+        "batches": 8,
+        "tokens": 512,
+        "zero_shot_loss_delta": 3.53568696975708,
+        "trained_loss_delta": 2.102192521095276,
+        "zero_shot_regressed_vs_reference": true,
+        "trained_beats_zero_shot": true,
+        "trained_beats_reference": false,
+        "recovered_zero_shot_regression_fraction": 0.40543590564531584,
+        "generation_quality": {
+          "count": 4,
+          "exact_substring_rate": 0.0,
+          "avg_token_overlap_f1": 0.0676196352666941,
+          "avg_expected_token_recall": 0.06683488612836438,
+          "records": [
+            {
+              "id": "qa-0003-training",
+              "category": "training",
+              "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+              "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+              "generated": "Let's the same as the same as the same as the same as the same as the same as the same as the same as the same as the same as",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.10909090909090909,
+                "expected_token_recall": 0.13043478260869565,
+                "generated_tokens": 32,
+                "expected_tokens": 23,
+                "overlap_tokens": 3
+              }
+            },
+            {
+              "id": "qa-0008-vram",
+              "category": "vram",
+              "prompt": "What is the Project N consumer-GPU memory target?",
+              "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+              "generated": "2020202020202020202020202020202",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 20,
+                "overlap_tokens": 0
+              }
+            },
+            {
+              "id": "qa-0013-evaluation",
+              "category": "evaluation",
+              "prompt": "Why is the larger corpus split-labeled?",
+              "expected": "Split labels let training use train rows while validation and test rows remain held out for checkpoint selection and generation checks.",
+              "generated": "(1) is the original, and the 1, it's the 1, and the 1, 1, the 1, 1",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.10256410256410256,
+                "expected_token_recall": 0.09523809523809523,
+                "generated_tokens": 18,
+                "expected_tokens": 21,
+                "overlap_tokens": 2
+              }
+            },
+            {
+              "id": "qa-0018-objective",
+              "category": "objective",
+              "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+              "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+              "generated": "and the Q. 2020. 20. 20. 1. 20. 20. 20",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.058823529411764705,
+                "expected_token_recall": 0.041666666666666664,
+                "generated_tokens": 10,
+                "expected_tokens": 24,
+                "overlap_tokens": 1
+              }
+            }
+          ]
+        },
+        "generation_selection_score": 0.13445452139505848
+      }
+    ],
+    "best_eval_checkpoint": {
+      "step": 56,
+      "loss": 7.917689323425293,
+      "perplexity": 2745.419921875,
+      "batches": 8,
+      "tokens": 512,
+      "zero_shot_loss_delta": 3.53568696975708,
+      "trained_loss_delta": 2.102192521095276,
+      "zero_shot_regressed_vs_reference": true,
+      "trained_beats_zero_shot": true,
+      "trained_beats_reference": false,
+      "recovered_zero_shot_regression_fraction": 0.40543590564531584,
+      "generation_quality": {
+        "count": 4,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.0676196352666941,
+        "avg_expected_token_recall": 0.06683488612836438,
+        "records": [
+          {
+            "id": "qa-0003-training",
+            "category": "training",
+            "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+            "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+            "generated": "Let's the same as the same as the same as the same as the same as the same as the same as the same as the same as the same as",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.10909090909090909,
+              "expected_token_recall": 0.13043478260869565,
+              "generated_tokens": 32,
+              "expected_tokens": 23,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0008-vram",
+            "category": "vram",
+            "prompt": "What is the Project N consumer-GPU memory target?",
+            "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+            "generated": "2020202020202020202020202020202",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 1,
+              "expected_tokens": 20,
+              "overlap_tokens": 0
+            }
+          },
+          {
+            "id": "qa-0013-evaluation",
+            "category": "evaluation",
+            "prompt": "Why is the larger corpus split-labeled?",
+            "expected": "Split labels let training use train rows while validation and test rows remain held out for checkpoint selection and generation checks.",
+            "generated": "(1) is the original, and the 1, it's the 1, and the 1, 1, the 1, 1",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.10256410256410256,
+              "expected_token_recall": 0.09523809523809523,
+              "generated_tokens": 18,
+              "expected_tokens": 21,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0018-objective",
+            "category": "objective",
+            "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+            "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+            "generated": "and the Q. 2020. 20. 20. 1. 20. 20. 20",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.058823529411764705,
+              "expected_token_recall": 0.041666666666666664,
+              "generated_tokens": 10,
+              "expected_tokens": 24,
+              "overlap_tokens": 1
+            }
+          }
+        ]
+      },
+      "generation_selection_score": 0.13445452139505848
+    },
+    "stopped_early": false,
+    "stopped_early_at_step": null,
+    "stopped_early_reason": null,
+    "elapsed_seconds": 59.85923319999711,
+    "losses": [
+      11.674992561340332,
+      11.471773147583008,
+      12.258214950561523,
+      10.464550971984863,
+      11.82161808013916,
+      9.893057823181152,
+      11.839407920837402,
+      9.948785781860352,
+      11.305320739746094,
+      9.874483108520508,
+      9.231379508972168,
+      11.383628845214844,
+      9.967409133911133,
+      9.649450302124023,
+      10.537394523620605,
+      9.513248443603516,
+      10.289179801940918,
+      8.913263320922852,
+      10.062631607055664,
+      9.264137268066406,
+      10.026653289794922,
+      9.197848320007324,
+      8.650140762329102,
+      9.95930290222168,
+      9.404712677001953,
+      8.952398300170898,
+      10.004316329956055,
+      8.990032196044922,
+      9.640615463256836,
+      8.530234336853027,
+      9.547113418579102,
+      8.86025619506836,
+      9.471880912780762,
+      8.927367210388184,
+      8.307540893554688,
+      9.38730239868164,
+      9.012104034423828,
+      8.582212448120117,
+      9.540534973144531,
+      8.680397033691406,
+      9.161931991577148,
+      8.18667984008789,
+      9.112985610961914,
+      8.586645126342773,
+      9.051617622375488,
+      8.608535766601562,
+      8.042192459106445,
+      8.843905448913574,
+      8.658151626586914,
+      8.293289184570312,
+      9.080825805664062,
+      8.376304626464844,
+      8.78945541381836,
+      7.798516750335693,
+      8.75075626373291,
+      8.303888320922852
+    ],
+    "task_losses": [
+      9.018742561340332,
+      9.143648147583008,
+      9.570714950561523,
+      8.230175971984863,
+      9.39974308013916,
+      7.768057823181152,
+      9.230032920837402,
+      7.80816125869751,
+      8.695945739746094,
+      7.468233585357666,
+      7.614192008972168,
+      9.102378845214844,
+      7.701784133911133,
+      7.727575302124023,
+      8.271769523620605,
+      7.630436420440674,
+      8.312617301940918,
+      7.022637844085693,
+      7.828257083892822,
+      7.279761791229248,
+      7.807903289794922,
+      6.979098320007324,
+      7.165765285491943,
+      7.912428379058838,
+      7.248462677001953,
+      7.225836277008057,
+      7.8324408531188965,
+      7.224406719207764,
+      7.828115940093994,
+      6.717734336853027,
+      7.45336389541626,
+      6.985256671905518,
+      7.471880912780762,
+      6.802367210388184,
+      6.9012908935546875,
+      7.488864898681641,
+      6.99647855758667,
+      6.988462448120117,
+      7.563971996307373,
+      7.008521556854248,
+      7.482244968414307,
+      6.460117816925049,
+      7.159860610961914,
+      6.805395126342773,
+      7.207867622375488,
+      6.5929107666015625,
+      6.7140679359436035,
+      7.117342948913574,
+      6.775339603424072,
+      6.808914661407471,
+      7.2917633056640625,
+      6.798179626464844,
+      7.203517913818359,
+      6.196954250335693,
+      6.91481876373291,
+      6.60076379776001
+    ],
+    "distill_losses": [
+      5.3125,
+      4.65625,
+      5.375,
+      4.46875,
+      4.84375,
+      4.25,
+      5.21875,
+      4.28125,
+      5.21875,
+      4.8125,
+      3.234375,
+      4.5625,
+      4.53125,
+      3.84375,
+      4.53125,
+      3.765625,
+      3.953125,
+      3.78125,
+      4.46875,
+      3.96875,
+      4.4375,
+      4.4375,
+      2.96875,
+      4.09375,
+      4.3125,
+      3.453125,
+      4.34375,
+      3.53125,
+      3.625,
+      3.625,
+      4.1875,
+      3.75,
+      4.0,
+      4.25,
+      2.8125,
+      3.796875,
+      4.03125,
+      3.1875,
+      3.953125,
+      3.34375,
+      3.359375,
+      3.453125,
+      3.90625,
+      3.5625,
+      3.6875,
+      4.03125,
+      2.65625,
+      3.453125,
+      3.765625,
+      2.96875,
+      3.578125,
+      3.15625,
+      3.171875,
+      3.203125,
+      3.671875,
+      3.40625
+    ],
+    "final_loss": 8.303888320922852,
+    "final_task_loss": 6.60076379776001,
+    "final_distill_loss": 3.40625
+  },
+  "adapter_save_reload_proof": null,
+  "stopped_early": false,
+  "source_peak": {
+    "allocated_mb": 1165.45947265625,
+    "reserved_mb": 1848.0,
+    "peak_allocated_mb": 1704.328125,
+    "peak_reserved_mb": 1848.0
+  }
+}
