@@ -40,6 +40,13 @@ from neuro_symbolic import (
 )
 
 MODEL_NAME = "Qwen/Qwen3-0.6B"
+TARGET_FAMILIES = {
+    "all": ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"),
+    "attention": ("q_proj", "k_proj", "v_proj", "o_proj"),
+    "mlp": ("gate_proj", "up_proj", "down_proj"),
+    "qkv": ("k_proj", "q_proj", "v_proj"),
+    "attention_gate": ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj"),
+}
 SEQ_LEN = 128
 BATCH_SIZE = 2
 TRAIN_STEPS = 120
@@ -130,8 +137,17 @@ def old_scheme_setup(model):
     return optimizers_dict, hooks, None
 
 
+def _require_bitlinear_blocks(blocks):
+    if not blocks:
+        raise ValueError(
+            "No BitLinear layer blocks found. Check --target-family and boundary "
+            "exclusions; at least one swapped decoder layer is required."
+        )
+
+
 def block_cycling_setup(model):
     blocks = collect_bitlinear_layer_blocks(model)
+    _require_bitlinear_blocks(blocks)
     optimizer = BlockCyclingOptimizer(blocks, lr=1e-3, inactive_lr=1e-5, update_type="signSGD")
     optimizer.set_active_block(0)
     hooks = register_block_cycling_hooks(blocks, optimizer)
@@ -144,15 +160,16 @@ def block_cycling_setup(model):
     return optimizer, hooks, on_step_start
 
 
-def block_cycling_lcsb_setup(model):
+def block_cycling_lcsb_setup(model, exclude_start_layers=0):
     # Apply LCSB wrappers in-place
     lcsb_wrappers = apply_lcsb_wrappers(model)
 
     blocks = collect_bitlinear_layer_blocks(model)
-            
+    _require_bitlinear_blocks(blocks)
+
     optimizer = BlockCyclingOptimizer(blocks, lr=1e-3, inactive_lr=1e-5, update_type="signSGD")
     optimizer.set_active_block(0)
-    set_active_lcsb_block(lcsb_wrappers, 0)
+    set_active_lcsb_block(lcsb_wrappers, exclude_start_layers)
     hooks = register_block_cycling_hooks(blocks, optimizer)
     n_blocks = len(blocks)
 
@@ -160,14 +177,21 @@ def block_cycling_lcsb_setup(model):
         if step % ROTATE_EVERY_N_STEPS == 0:
             active_idx = (step // ROTATE_EVERY_N_STEPS) % n_blocks
             optimizer.set_active_block(active_idx)
-            set_active_lcsb_block(lcsb_wrappers, active_idx)
+            set_active_lcsb_block(lcsb_wrappers, exclude_start_layers + active_idx)
 
     return optimizer, hooks, on_step_start
 
 
-def fresh_model(device):
+def fresh_model(device, target_modules=None, exclude_start_layers=0, exclude_end_layers=0):
     model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, dtype=torch.float32).to(device)
-    swap_linear_to_bitlinear(model, use_checkpoint=True)
+    swap_kwargs = {
+        "use_checkpoint": True,
+        "exclude_start_layers": exclude_start_layers,
+        "exclude_end_layers": exclude_end_layers,
+    }
+    if target_modules is not None:
+        swap_kwargs["target_modules"] = target_modules
+    swap_linear_to_bitlinear(model, **swap_kwargs)
     freeze_non_bitlinear(model)
     return model
 
@@ -187,15 +211,24 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", type=int, default=120, help="Number of training steps")
     parser.add_argument("--run-old", action="store_true", help="Run the slow old per-parameter scheme")
+    parser.add_argument("--target-family", choices=list(TARGET_FAMILIES.keys()), default="all")
+    parser.add_argument("--exclude-start-layers", type=int, default=0)
+    parser.add_argument("--exclude-end-layers", type=int, default=0)
     args_cli = parser.parse_args()
 
     global TRAIN_STEPS
     TRAIN_STEPS = args_cli.steps
+    target_modules = TARGET_FAMILIES[args_cli.target_family]
 
     results = {}
 
     print("\n=== Baseline: lambda=0 (no quantization, no fine-tuning) ===")
-    model = fresh_model(device)
+    model = fresh_model(
+        device,
+        target_modules=target_modules,
+        exclude_start_layers=args_cli.exclude_start_layers,
+        exclude_end_layers=args_cli.exclude_end_layers,
+    )
     set_bitlinear_lambda(model, 0.0)
     results["baseline_no_quant"] = evaluate_perplexity(model, eval_chunks, device)
     print(f"Perplexity: {results['baseline_no_quant']:.2f}")
@@ -203,7 +236,12 @@ def main():
     torch.cuda.empty_cache()
 
     print("\n=== Baseline: lambda=1, zero-shot, no fine-tuning ===")
-    model = fresh_model(device)
+    model = fresh_model(
+        device,
+        target_modules=target_modules,
+        exclude_start_layers=args_cli.exclude_start_layers,
+        exclude_end_layers=args_cli.exclude_end_layers,
+    )
     set_bitlinear_lambda(model, 1.0)
     results["baseline_zero_shot_quant"] = evaluate_perplexity(model, eval_chunks, device)
     print(f"Perplexity: {results['baseline_zero_shot_quant']:.2f}")
@@ -212,7 +250,12 @@ def main():
 
     if args_cli.run_old:
         print("\n=== Fine-tuning with OLD per-parameter optimizer scheme ===")
-        model = fresh_model(device)
+        model = fresh_model(
+            device,
+            target_modules=target_modules,
+            exclude_start_layers=args_cli.exclude_start_layers,
+            exclude_end_layers=args_cli.exclude_end_layers,
+        )
         old_stats = run_training(model, train_chunks, old_scheme_setup, device, "old-scheme")
         set_bitlinear_lambda(model, 1.0)
         results["old_scheme_finetuned"] = evaluate_perplexity(model, eval_chunks, device)
@@ -226,7 +269,12 @@ def main():
         old_stats = {"peak_vram_mb": float("nan"), "elapsed": float("nan")}
 
     print("\n=== Fine-tuning with BlockCyclingOptimizer (real rotation) ===")
-    model = fresh_model(device)
+    model = fresh_model(
+        device,
+        target_modules=target_modules,
+        exclude_start_layers=args_cli.exclude_start_layers,
+        exclude_end_layers=args_cli.exclude_end_layers,
+    )
     bc_stats = run_training(model, train_chunks, block_cycling_setup, device, "block-cycling")
     set_bitlinear_lambda(model, 1.0)
     results["block_cycling_finetuned"] = evaluate_perplexity(model, eval_chunks, device)
@@ -237,8 +285,19 @@ def main():
     torch.cuda.empty_cache()
 
     print("\n=== Fine-tuning with BlockCyclingOptimizer + LCSB (selective backprop) ===")
-    model = fresh_model(device)
-    lcsb_stats = run_training(model, train_chunks, block_cycling_lcsb_setup, device, "block-cycling-lcsb")
+    model = fresh_model(
+        device,
+        target_modules=target_modules,
+        exclude_start_layers=args_cli.exclude_start_layers,
+        exclude_end_layers=args_cli.exclude_end_layers,
+    )
+    lcsb_stats = run_training(
+        model,
+        train_chunks,
+        lambda m: block_cycling_lcsb_setup(m, exclude_start_layers=args_cli.exclude_start_layers),
+        device,
+        "block-cycling-lcsb",
+    )
     set_bitlinear_lambda(model, 1.0)
     results["lcsb_finetuned"] = evaluate_perplexity(model, eval_chunks, device)
     results["lcsb_stats"] = lcsb_stats
