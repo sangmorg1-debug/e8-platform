@@ -20,9 +20,12 @@ if str(PROJECT_ROOT) not in sys.path:
 from neuro_symbolic import (
     BitLinear,
     FusedPacked2BitLinear,
+    FusedPackedTernaryLinear,
     QWEN3_BITLINEAR_TARGETS,
     pack_2bit,
     unpack_2bit,
+    pack_ternary,
+    unpack_ternary,
     E8LatticeQuantizer,
     hadamard_rotation,
     set_bitlinear_lambda,
@@ -115,39 +118,92 @@ def normalize_target_modules(target_modules=None) -> tuple[str, ...]:
     return tuple(sorted(target_modules or QWEN3_BITLINEAR_TARGETS))
 
 
-def swap_to_packed_2bit_linear(model: nn.Module, target_modules=None) -> int:
-    """Replaces target submodules with FusedPacked2BitLinear in place."""
+def swap_to_packed_linear(
+    model: nn.Module,
+    target_modules=None,
+    bits: int = 2,
+    exclude_start_layers: int = 0,
+    exclude_end_layers: int = 0,
+) -> int:
+    """Replaces target submodules with FusedPacked2BitLinear or FusedPackedTernaryLinear in place."""
     targets = set(normalize_target_modules(target_modules))
     n_swapped = 0
+
+    from neuro_symbolic.qwen_surgery import get_target_decoder_layers
+    target_layers = get_target_decoder_layers(model, exclude_start_layers, exclude_end_layers)
+    if target_layers:
+        target_submodules = set()
+        for layer in target_layers:
+            target_submodules.update(layer.modules())
+    else:
+        target_submodules = set(model.modules())
+
     for parent_name, parent in model.named_modules():
+        if parent not in target_submodules:
+            continue
         for child_name, child in list(parent.named_children()):
             if child_name in targets and isinstance(child, (nn.Linear, BitLinear)):
-                # If child is BitLinear, we fetch its dimensions
                 in_features = child.in_features
                 out_features = child.out_features
                 bias = child.bias is not None
-                
-                packed_layer = FusedPacked2BitLinear(
-                    in_features, out_features,
-                    bias=bias,
-                    apply_rmsnorm=False,  # Qwen3 already normalizes around these projections
-                ).to(child.weight.device if hasattr(child, "weight") else "cuda")
+
+                if bits == 2:
+                    packed_layer = FusedPacked2BitLinear(
+                        in_features,
+                        out_features,
+                        bias=bias,
+                        apply_rmsnorm=False,
+                    )
+                elif bits == 1:
+                    packed_layer = FusedPackedTernaryLinear(
+                        in_features,
+                        out_features,
+                        bias=bias,
+                        apply_rmsnorm=False,
+                    )
+                else:
+                    raise ValueError(f"Unsupported packing bits: {bits}")
+
+                packed_layer = packed_layer.to(child.weight.device if hasattr(child, "weight") else "cuda")
                 setattr(parent, child_name, packed_layer)
                 n_swapped += 1
     return n_swapped
 
 
-def save_packed_qwen_model(model, tokenizer, out_path, device, target_modules=None, quantize_embeddings: bool = True):
+def swap_to_packed_2bit_linear(model: nn.Module, target_modules=None) -> int:
+    """Deprecated backward compatibility alias for swap_to_packed_linear with bits=2."""
+    return swap_to_packed_linear(model, target_modules=target_modules, bits=2)
+
+
+
+def save_packed_qwen_model(
+    model,
+    tokenizer,
+    out_path,
+    device,
+    target_modules=None,
+    quantize_embeddings: bool = True,
+    bits: int = 2,
+    exclude_start_layers: int = 0,
+    exclude_end_layers: int = 0,
+):
     target_modules = normalize_target_modules(target_modules)
     bitlinear_names = {name for name, m in model.named_modules() if isinstance(m, BitLinear)}
 
-    print("\n[Packing] Packing BitLinear weight matrices to 2-bit bytes...")
+    print(f"\n[Packing] Packing BitLinear weight matrices to {bits}-bit/ternary bytes...")
     quantized = {}
     for name, module in model.named_modules():
         if isinstance(module, BitLinear):
             w_quant, gamma = module.quantize_weights()
+            if bits == 2:
+                packed = pack_2bit(w_quant)
+            elif bits == 1:
+                packed = pack_ternary(w_quant)
+            else:
+                raise ValueError(f"Unsupported bits: {bits}")
+
             quantized[name] = {
-                "packed": pack_2bit(w_quant),
+                "packed": packed,
                 "gamma": gamma.item(),
                 "shape": tuple(module.weight.shape),
                 "numel": module.weight.numel(),
@@ -184,6 +240,9 @@ def save_packed_qwen_model(model, tokenizer, out_path, device, target_modules=No
         "dtype": dtype_to_name(next(model.parameters()).dtype),
         "target_modules": list(target_modules),
         "quantize_embeddings": quantize_embeddings,
+        "bits": bits,
+        "exclude_start_layers": exclude_start_layers,
+        "exclude_end_layers": exclude_end_layers,
         "quantized": quantized,
         "embedding": embedding,
         "other": other,
@@ -203,9 +262,19 @@ def load_packed_qwen_model(path: str, device=None) -> AutoModelForCausalLM:
         dtype=dtype_from_name(artifact.get("dtype")),
     ).to(device)
     
-    print("  Swapping linear projections to FusedPacked2BitLinear...")
+    bits = artifact.get("bits", 2)
+    exclude_start_layers = artifact.get("exclude_start_layers", 0)
+    exclude_end_layers = artifact.get("exclude_end_layers", 0)
+
+    print(f"  Swapping linear projections to FusedPacked{bits}BitLinear/Ternary...")
     target_modules = artifact.get("target_modules", QWEN3_BITLINEAR_TARGETS)
-    n_swapped = swap_to_packed_2bit_linear(model, target_modules=target_modules)
+    n_swapped = swap_to_packed_linear(
+        model,
+        target_modules=target_modules,
+        bits=bits,
+        exclude_start_layers=exclude_start_layers,
+        exclude_end_layers=exclude_end_layers,
+    )
     print(f"  Swapped {n_swapped} layers.")
 
     # Load non-quantized weights
@@ -215,7 +284,7 @@ def load_packed_qwen_model(path: str, device=None) -> AutoModelForCausalLM:
         state[name].copy_(tensor)
 
     # Load packed weights
-    print("  Unpacking and loading 2-bit projection weights...")
+    print(f"  Unpacking and loading {bits}-bit/ternary projection weights...")
     modules_by_name = dict(model.named_modules())
     for name, entry in artifact["quantized"].items():
         module = modules_by_name[name]
@@ -244,17 +313,33 @@ def load_packed_qwen_model(path: str, device=None) -> AutoModelForCausalLM:
 
 def main():
     import sys
+    import argparse
     try:
         sys.stdout.reconfigure(encoding='utf-8')
     except AttributeError:
         pass
+
+    parser = argparse.ArgumentParser(description="Pack Qwen3 model")
+    parser.add_argument("--model-name", default=MODEL_NAME)
+    parser.add_argument("--out-path", default=OUT_PATH)
+    parser.add_argument("--bits", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--exclude-start-layers", type=int, default=0)
+    parser.add_argument("--exclude-end-layers", type=int, default=0)
+    args = parser.parse_args()
+
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
+    print(f"Packing bits: {args.bits}")
+    print(f"Exclusions: exclude_start={args.exclude_start_layers}, exclude_end={args.exclude_end_layers}")
 
-    print("Loading Qwen3-0.6B and swap to BitLinear...")
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-    model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, dtype=torch.float32).to(device)
-    swap_linear_to_bitlinear(model)
+    print("Loading model and swap to BitLinear...")
+    tokenizer = AutoTokenizer.from_pretrained(args.model_name)
+    model = AutoModelForCausalLM.from_pretrained(args.model_name, dtype=torch.float32).to(device)
+    swap_linear_to_bitlinear(
+        model,
+        exclude_start_layers=args.exclude_start_layers,
+        exclude_end_layers=args.exclude_end_layers,
+    )
     set_bitlinear_lambda(model, 1.0)
     model.eval()
 
@@ -293,20 +378,28 @@ def main():
         print(f"  Prompt: {p!r} -> Completion: {res!r}")
 
     # Pack and save
-    save_packed_qwen_model(model, tokenizer, OUT_PATH, device)
+    save_packed_qwen_model(
+        model,
+        tokenizer,
+        args.out_path,
+        device,
+        bits=args.bits,
+        exclude_start_layers=args.exclude_start_layers,
+        exclude_end_layers=args.exclude_end_layers,
+    )
 
     # Size stats
     orig_size_bytes = 1.2 * 1024 * 1024 * 1024 # Qwen3-0.6B FP16 is approx 1.2 GB
-    packed_size_bytes = os.path.getsize(OUT_PATH)
+    packed_size_bytes = os.path.getsize(args.out_path)
     print(f"\nOriginal FP16 size (estimate): {orig_size_bytes / (1024**2):.2f} MB")
-    print(f"Packed 2-Bit + E8 model size: {packed_size_bytes / (1024**2):.2f} MB")
+    print(f"Packed {args.bits}-Bit + E8 model size: {packed_size_bytes / (1024**2):.2f} MB")
     print(f"Compression ratio: {orig_size_bytes / packed_size_bytes:.2f}x smaller")
 
     # Reload
     del model
     torch.cuda.empty_cache()
     
-    reloaded = load_packed_qwen_model(OUT_PATH, device=device)
+    reloaded = load_packed_qwen_model(args.out_path, device=device)
 
     print("\nGenerating completions from the reloaded packed model (greedy):")
     reloaded_greedy = []
