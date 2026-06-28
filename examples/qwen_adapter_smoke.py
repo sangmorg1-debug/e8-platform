@@ -335,6 +335,7 @@ def run_adapter_smoke(args) -> dict[str, object]:
         alpha=args.adapter_alpha,
         exclude_start_layers=args.exclude_start_layers,
         exclude_end_layers=args.exclude_end_layers,
+        use_dora=args.use_dora,
     )
     trainable_tensors = freeze_non_adapter_parameters(model)
     adapter_params = collect_low_rank_adapter_parameters(model)
@@ -409,6 +410,7 @@ def run_adapter_smoke(args) -> dict[str, object]:
             alpha=args.adapter_alpha,
             exclude_start_layers=args.exclude_start_layers,
             exclude_end_layers=args.exclude_end_layers,
+            use_dora=args.use_dora,
         )
         load_result = load_adapter_state(fresh_model, save_path)
         set_bitlinear_lambda(fresh_model, 1.0)
@@ -510,6 +512,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=0.0,
         dest="min_generation_score_to_continue",
         help="If > 0, report stopped_early=True when best checkpoint generation score is below this threshold.",
+    )
+    parser.add_argument(
+        "--use-dora",
+        action="store_true",
+        help="If set, use weight-decomposed low-rank adaptation (DoRA) for adapter wrappers.",
     )
     return parser
 

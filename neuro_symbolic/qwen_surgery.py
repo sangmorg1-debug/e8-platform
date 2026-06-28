@@ -31,7 +31,7 @@ class LowRankAdapter(nn.Module):
     initialization behavior without adding a PEFT dependency.
     """
 
-    def __init__(self, base: nn.Module, *, rank: int = 4, alpha: float = 8.0) -> None:
+    def __init__(self, base: nn.Module, *, rank: int = 4, alpha: float = 8.0, use_dora: bool = False) -> None:
         super().__init__()
         if rank < 1:
             raise ValueError("rank must be >= 1.")
@@ -66,8 +66,38 @@ class LowRankAdapter(nn.Module):
         nn.init.kaiming_uniform_(self.lora_a.weight, a=5**0.5)
         nn.init.zeros_(self.lora_b.weight)
 
+        self.use_dora = use_dora
+        if use_dora:
+            with torch.no_grad():
+                W0 = self._get_base_weight()
+                norm_val = torch.norm(W0, p=2, dim=1, keepdim=True)
+                self.dora_m = nn.Parameter(norm_val.to(device=device, dtype=dtype))
+        else:
+            self.register_parameter("dora_m", None)
+
+    def _get_base_weight(self) -> torch.Tensor:
+        if hasattr(self.base, "quantize_weights"):
+            w_quant, gamma = self.base.quantize_weights()
+            return w_quant * gamma
+        else:
+            return self.base.weight
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.base(x) + (self.lora_b(self.lora_a(x)) * self.scaling)
+        if not self.use_dora:
+            return self.base(x) + (self.lora_b(self.lora_a(x)) * self.scaling)
+        
+        W0 = self._get_base_weight()
+        delta_W = (self.lora_b.weight @ self.lora_a.weight) * self.scaling
+        W_eff = W0 + delta_W
+        W_norm = W_eff / (torch.norm(W_eff, p=2, dim=1, keepdim=True) + 1e-8)
+        W_dora = self.dora_m * W_norm
+        
+        if hasattr(self.base, "rms_norm") and getattr(self.base, "apply_rmsnorm", False):
+            x_norm = self.base.rms_norm(x)
+        else:
+            x_norm = x
+            
+        return F.linear(x_norm, W_dora, self.base.bias)
 
 
 def get_target_decoder_layers(
@@ -158,6 +188,7 @@ def add_low_rank_adapters(
     alpha: float = 8.0,
     exclude_start_layers: int = 0,
     exclude_end_layers: int = 0,
+    use_dora: bool = False,
 ) -> int:
     """Wrap selected Linear-like children with trainable low-rank adapters."""
     targets = set(target_modules)
@@ -180,7 +211,7 @@ def add_low_rank_adapters(
             if not (hasattr(child, "in_features") and hasattr(child, "out_features")):
                 continue
 
-            setattr(parent, child_name, LowRankAdapter(child, rank=rank, alpha=alpha))
+            setattr(parent, child_name, LowRankAdapter(child, rank=rank, alpha=alpha, use_dora=use_dora))
             wrapped += 1
     return wrapped
 
@@ -191,6 +222,8 @@ def collect_low_rank_adapter_parameters(model: nn.Module) -> list[nn.Parameter]:
         if isinstance(module, LowRankAdapter):
             params.extend(module.lora_a.parameters())
             params.extend(module.lora_b.parameters())
+            if hasattr(module, "dora_m") and module.dora_m is not None:
+                params.append(module.dora_m)
     return params
 
 
@@ -260,15 +293,17 @@ def save_adapter_state(
     adapters: list[dict[str, object]] = []
     for name, module in model.named_modules():
         if isinstance(module, LowRankAdapter):
-            adapters.append(
-                {
-                    "name": name,
-                    "rank": module.rank,
-                    "alpha": module.alpha,
-                    "lora_a": module.lora_a.weight.detach().cpu().clone(),
-                    "lora_b": module.lora_b.weight.detach().cpu().clone(),
-                }
-            )
+            entry = {
+                "name": name,
+                "rank": module.rank,
+                "alpha": module.alpha,
+                "lora_a": module.lora_a.weight.detach().cpu().clone(),
+                "lora_b": module.lora_b.weight.detach().cpu().clone(),
+                "use_dora": module.use_dora,
+            }
+            if module.use_dora:
+                entry["dora_m"] = module.dora_m.detach().cpu().clone()
+            adapters.append(entry)
     state = {
         "format": _ADAPTER_STATE_FORMAT,
         "adapter_count": len(adapters),
@@ -329,6 +364,25 @@ def load_adapter_state(
                     f"Adapter {model_name!r}: {key} shape mismatch: "
                     f"saved {tuple(saved_weight.shape)}, model {tuple(target_weight.shape)}."
                 )
+        
+        saved_use_dora = entry.get("use_dora", False)
+        if saved_use_dora:
+            saved_dora_m = entry.get("dora_m")
+            if saved_dora_m is not None:
+                if not hasattr(module, "dora_m") or module.dora_m is None:
+                    module.register_parameter("dora_m", nn.Parameter(saved_dora_m.clone().to(device=module.lora_a.weight.device, dtype=module.lora_a.weight.dtype)))
+                else:
+                    if tuple(saved_dora_m.shape) != tuple(module.dora_m.shape):
+                        raise ValueError(
+                            f"Adapter {model_name!r}: dora_m shape mismatch: "
+                            f"saved {tuple(saved_dora_m.shape)}, model {tuple(module.dora_m.shape)}."
+                        )
+            else:
+                raise ValueError(f"Adapter {model_name!r} expects dora_m but it is not in the saved state.")
+        else:
+            if hasattr(module, "dora_m") and module.dora_m is not None:
+                # Target has dora_m, but saved state doesn't. This is a mismatch.
+                raise ValueError(f"Adapter {model_name!r} has DoRA enabled but saved state does not.")
 
     with torch.no_grad():
         for (model_name, module), entry in zip(model_adapters, saved):
@@ -338,4 +392,8 @@ def load_adapter_state(
             module.lora_b.weight.copy_(
                 entry["lora_b"].to(device=module.lora_b.weight.device, dtype=module.lora_b.weight.dtype)
             )
+            if entry.get("use_dora", False):
+                module.dora_m.copy_(
+                    entry["dora_m"].to(device=module.dora_m.device, dtype=module.dora_m.dtype)
+                )
     return {"adapter_count": len(model_adapters), "path": str(path)}
