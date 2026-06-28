@@ -1,0 +1,283 @@
+{
+  "mode": "qwen-adapter-smoke",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "target_family": "qkv",
+  "target_modules": [
+    "k_proj",
+    "q_proj",
+    "v_proj"
+  ],
+  "scaling_mode": "mean",
+  "train_objective": "mixed-lm-qa-sft",
+  "mixed_qa_ratio": 0.67,
+  "adapter_rank": 8,
+  "adapter_alpha": 16.0,
+  "adapter_lr": 5e-05,
+  "swapped_modules": 72,
+  "adapter_on_packed": true,
+  "packed_bits": 2,
+  "packed_modules": 72,
+  "added_adapters": 72,
+  "trainable_adapter_tensors": 144,
+  "trainable_adapter_parameters": 1376256,
+  "reference_lambda0": {
+    "loss": 6.258163690567017,
+    "perplexity": 522.2589111328125,
+    "batches": 2,
+    "tokens": 128
+  },
+  "zero_shot_lambda1": {
+    "loss": 7.193389654159546,
+    "perplexity": 1330.606201171875,
+    "batches": 2,
+    "tokens": 128
+  },
+  "source_adapter_lambda1": {
+    "loss": 7.118422269821167,
+    "perplexity": 1234.50146484375,
+    "batches": 2,
+    "tokens": 128
+  },
+  "source_generation_quality": {
+    "count": 2,
+    "exact_substring_rate": 0.0,
+    "avg_token_overlap_f1": 0.10023041474654379,
+    "avg_expected_token_recall": 0.08333333333333333,
+    "avg_repetition_2gram_rate": 0.08333333333333331,
+    "avg_repetition_3gram_rate": 0.04545454545454547,
+    "avg_semantic_similarity": 0.2052663043141365,
+    "records": [
+      {
+        "id": "qa-0004-validation",
+        "category": "validation",
+        "prompt": "Why should longer Project N training use held-out validation?",
+        "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+        "generated": "No, it's the training data. I'm just the data. I'm",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.12903225806451615,
+          "expected_token_recall": 0.1111111111111111,
+          "generated_tokens": 13,
+          "expected_tokens": 18,
+          "overlap_tokens": 2,
+          "repetition_2gram_rate": 0.16666666666666663,
+          "repetition_3gram_rate": 0.09090909090909094,
+          "semantic_similarity": 0.24306060373783112
+        }
+      },
+      {
+        "id": "qa-0009-architecture",
+        "category": "architecture",
+        "prompt": "Why did Project N stop trying full ternary everything for now?",
+        "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+        "generated": "Oh, I am, and you, I, it's full, it,",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.07142857142857142,
+          "expected_token_recall": 0.05555555555555555,
+          "generated_tokens": 10,
+          "expected_tokens": 17,
+          "overlap_tokens": 1,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.1674720048904419
+        }
+      }
+    ]
+  },
+  "quality": {
+    "zero_shot_loss_delta": 0.9352259635925293,
+    "trained_loss_delta": 0.8602585792541504,
+    "zero_shot_regressed_vs_reference": true,
+    "trained_beats_zero_shot": true,
+    "trained_beats_reference": false,
+    "recovered_zero_shot_regression_fraction": 0.0801596483168656
+  },
+  "training": {
+    "steps": 4,
+    "checkpoint_selection": "generation",
+    "distill_weight": 0.1,
+    "distill_temperature": 2.0,
+    "distill_teacher_mode": "cached-lambda0",
+    "distill_token_mode": "context",
+    "min_generation_score_to_continue": 0.0,
+    "cached_teacher_rows": 4,
+    "eval_checkpoints": [
+      {
+        "step": 4,
+        "loss": 7.118422269821167,
+        "perplexity": 1234.50146484375,
+        "batches": 2,
+        "tokens": 128,
+        "zero_shot_loss_delta": 0.9352259635925293,
+        "trained_loss_delta": 0.8602585792541504,
+        "zero_shot_regressed_vs_reference": true,
+        "trained_beats_zero_shot": true,
+        "trained_beats_reference": false,
+        "recovered_zero_shot_regression_fraction": 0.0801596483168656,
+        "generation_quality": {
+          "count": 2,
+          "exact_substring_rate": 0.0,
+          "avg_token_overlap_f1": 0.22875816993464052,
+          "avg_expected_token_recall": 0.18695652173913044,
+          "avg_repetition_2gram_rate": 0.08012820512820512,
+          "avg_repetition_3gram_rate": 0.0,
+          "avg_semantic_similarity": 0.1344607062637806,
+          "records": [
+            {
+              "id": "qa-0003-training",
+              "category": "training",
+              "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+              "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+              "generated": "Let's see, we can. The model is for the same. Let's",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.2222222222222222,
+                "expected_token_recall": 0.17391304347826086,
+                "generated_tokens": 13,
+                "expected_tokens": 23,
+                "overlap_tokens": 4,
+                "repetition_2gram_rate": 0.08333333333333337,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.17946699261665344
+              }
+            },
+            {
+              "id": "qa-0008-vram",
+              "category": "vram",
+              "prompt": "What is the Project N consumer-GPU memory target?",
+              "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+              "generated": "Let's go! The process of the project is the same as the process.",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.23529411764705882,
+                "expected_token_recall": 0.2,
+                "generated_tokens": 14,
+                "expected_tokens": 20,
+                "overlap_tokens": 4,
+                "repetition_2gram_rate": 0.07692307692307687,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.08945441991090775
+              }
+            }
+          ]
+        },
+        "generation_selection_score": 0.41571469167377095
+      }
+    ],
+    "best_eval_checkpoint": {
+      "step": 4,
+      "loss": 7.118422269821167,
+      "perplexity": 1234.50146484375,
+      "batches": 2,
+      "tokens": 128,
+      "zero_shot_loss_delta": 0.9352259635925293,
+      "trained_loss_delta": 0.8602585792541504,
+      "zero_shot_regressed_vs_reference": true,
+      "trained_beats_zero_shot": true,
+      "trained_beats_reference": false,
+      "recovered_zero_shot_regression_fraction": 0.0801596483168656,
+      "generation_quality": {
+        "count": 2,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.22875816993464052,
+        "avg_expected_token_recall": 0.18695652173913044,
+        "avg_repetition_2gram_rate": 0.08012820512820512,
+        "avg_repetition_3gram_rate": 0.0,
+        "avg_semantic_similarity": 0.1344607062637806,
+        "records": [
+          {
+            "id": "qa-0003-training",
+            "category": "training",
+            "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+            "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+            "generated": "Let's see, we can. The model is for the same. Let's",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2222222222222222,
+              "expected_token_recall": 0.17391304347826086,
+              "generated_tokens": 13,
+              "expected_tokens": 23,
+              "overlap_tokens": 4,
+              "repetition_2gram_rate": 0.08333333333333337,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.17946699261665344
+            }
+          },
+          {
+            "id": "qa-0008-vram",
+            "category": "vram",
+            "prompt": "What is the Project N consumer-GPU memory target?",
+            "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+            "generated": "Let's go! The process of the project is the same as the process.",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.23529411764705882,
+              "expected_token_recall": 0.2,
+              "generated_tokens": 14,
+              "expected_tokens": 20,
+              "overlap_tokens": 4,
+              "repetition_2gram_rate": 0.07692307692307687,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.08945441991090775
+            }
+          }
+        ]
+      },
+      "generation_selection_score": 0.41571469167377095
+    },
+    "stopped_early": false,
+    "stopped_early_at_step": null,
+    "stopped_early_reason": null,
+    "elapsed_seconds": 12.55056100001093,
+    "losses": [
+      8.020416259765625,
+      7.240285396575928,
+      7.7281718254089355,
+      7.094555377960205
+    ],
+    "task_losses": [
+      7.608306407928467,
+      7.003957271575928,
+      7.3336405754089355,
+      6.865063190460205
+    ],
+    "distill_losses": [
+      4.125,
+      2.359375,
+      3.9375,
+      2.296875
+    ],
+    "lambda_history": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "final_loss": 7.094555377960205,
+    "final_task_loss": 6.865063190460205,
+    "final_distill_loss": 2.296875
+  },
+  "adapter_save_reload_proof": {
+    "save": {
+      "adapter_count": 72,
+      "path": "artifacts\\adapter_on_packed_qkv_smoke_adapter.pt"
+    },
+    "load": {
+      "adapter_count": 72,
+      "path": "artifacts\\adapter_on_packed_qkv_smoke_adapter.pt"
+    },
+    "source_loss": 7.118422269821167,
+    "reload_loss": 7.118422269821167,
+    "reload_delta": 0.0
+  },
+  "stopped_early": false,
+  "source_peak": {
+    "allocated_mb": 1092.83203125,
+    "reserved_mb": 2786.0,
+    "peak_allocated_mb": 2421.7568359375,
+    "peak_reserved_mb": 2786.0
+  }
+}

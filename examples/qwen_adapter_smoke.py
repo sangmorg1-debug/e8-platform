@@ -23,6 +23,7 @@ from neuro_symbolic import (
     collect_low_rank_adapter_parameters,
     freeze_non_adapter_parameters,
     load_adapter_state,
+    pack_bitlinear_modules,
     save_adapter_state,
     set_bitlinear_lambda,
     swap_linear_to_bitlinear,
@@ -165,12 +166,15 @@ def run_adapter_training_steps(
     checkpoint_selection: str,
     min_generation_score_to_continue: float = 0.0,
     lambda_warmup_steps: int = 0,
+    teacher_cache_override: torch.Tensor | None = None,
 ) -> dict[str, object]:
     if checkpoint_selection not in CHECKPOINT_SELECTION_MODES:
         raise ValueError(f"Unsupported checkpoint_selection {checkpoint_selection!r}.")
     teacher_cache = None
     if distill_weight > 0 and distill_teacher_mode == "cached-lambda0":
-        teacher_cache = build_lambda0_teacher_cache(model, batch_pool)
+        teacher_cache = teacher_cache_override
+        if teacher_cache is None:
+            teacher_cache = build_lambda0_teacher_cache(model, batch_pool)
 
     losses: list[float] = []
     task_losses: list[float] = []
@@ -321,6 +325,14 @@ def run_adapter_smoke(args) -> dict[str, object]:
         raise ValueError(f"Unsupported distill_teacher_mode {args.distill_teacher_mode!r}.")
     if args.distill_token_mode not in SUPPORTED_DISTILL_TOKEN_MODES:
         raise ValueError(f"Unsupported distill_token_mode {args.distill_token_mode!r}.")
+    if args.adapter_on_packed and args.use_dora:
+        raise ValueError("--adapter-on-packed currently supports plain LoRA only; omit --use-dora.")
+    if args.adapter_on_packed and args.use_hgf:
+        raise ValueError("--adapter-on-packed currently supports plain LoRA only; omit --use-hgf.")
+    if args.adapter_on_packed and args.lambda_warmup_steps:
+        raise ValueError("--adapter-on-packed uses a fixed packed lambda-1 base; omit --lambda-warmup-steps.")
+    if args.adapter_on_packed and args.distill_weight > 0 and args.distill_teacher_mode != "cached-lambda0":
+        raise ValueError("--adapter-on-packed distillation requires --distill-teacher-mode cached-lambda0.")
 
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     dtype = resolve_dtype(args.dtype)
@@ -361,8 +373,20 @@ def run_adapter_smoke(args) -> dict[str, object]:
         print(f"Applied DAC bias corrections from {args.dac_report} to {applied_dac} layers.")
     set_bitlinear_lambda(model, 0.0)
     reference = evaluate_text_loss(model, eval_batches)
+    teacher_cache_override = None
+    if args.adapter_on_packed and args.distill_weight > 0 and args.distill_teacher_mode == "cached-lambda0":
+        teacher_cache_override = build_lambda0_teacher_cache(model, train_batches)
     set_bitlinear_lambda(model, 1.0)
     zero_shot = evaluate_text_loss(model, eval_batches)
+    packed_modules = 0
+    if args.adapter_on_packed:
+        packed_modules = pack_bitlinear_modules(
+            model,
+            target_modules=target_modules,
+            bits=args.packed_bits,
+            exclude_start_layers=args.exclude_start_layers,
+            exclude_end_layers=args.exclude_end_layers,
+        )
 
     added_adapters = add_low_rank_adapters(
         model,
@@ -408,6 +432,7 @@ def run_adapter_smoke(args) -> dict[str, object]:
         checkpoint_selection=args.checkpoint_selection,
         min_generation_score_to_continue=args.min_generation_score_to_continue,
         lambda_warmup_steps=args.lambda_warmup_steps,
+        teacher_cache_override=teacher_cache_override,
     )
 
     set_bitlinear_lambda(model, 1.0)
@@ -447,6 +472,14 @@ def run_adapter_smoke(args) -> dict[str, object]:
             from neuro_symbolic.qwen_surgery import apply_dac_corrections
             apply_dac_corrections(fresh_model, args.dac_report)
         set_bitlinear_lambda(fresh_model, 1.0)
+        if args.adapter_on_packed:
+            pack_bitlinear_modules(
+                fresh_model,
+                target_modules=target_modules,
+                bits=args.packed_bits,
+                exclude_start_layers=args.exclude_start_layers,
+                exclude_end_layers=args.exclude_end_layers,
+            )
         add_low_rank_adapters(
             fresh_model,
             target_modules=target_modules,
@@ -491,6 +524,9 @@ def run_adapter_smoke(args) -> dict[str, object]:
         "adapter_alpha": args.adapter_alpha,
         "adapter_lr": args.adapter_lr,
         "swapped_modules": swapped,
+        "adapter_on_packed": args.adapter_on_packed,
+        "packed_bits": args.packed_bits if args.adapter_on_packed else None,
+        "packed_modules": packed_modules,
         "added_adapters": added_adapters,
         "trainable_adapter_tensors": trainable_tensors,
         "trainable_adapter_parameters": sum(param.numel() for param in adapter_params),
@@ -568,6 +604,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=0,
         help="Number of steps over which lambda_t is warmed up from 0.0 to 1.0. 0 means always 1.0.",
+    )
+    parser.add_argument(
+        "--adapter-on-packed",
+        action="store_true",
+        help="Pack BitLinear targets first, then train plain LoRA adapters on the packed base.",
+    )
+    parser.add_argument(
+        "--packed-bits",
+        type=int,
+        choices=(1, 2),
+        default=2,
+        help="Packed base representation to use with --adapter-on-packed: 1 for ternary, 2 for 2-bit.",
     )
     parser.add_argument(
         "--use-dora",

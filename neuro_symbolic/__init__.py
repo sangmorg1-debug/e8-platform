@@ -28,6 +28,7 @@ from .qwen_surgery import (
     collect_low_rank_adapter_parameters,
     freeze_non_adapter_parameters,
     load_adapter_state,
+    pack_bitlinear_modules,
     save_adapter_state,
     set_bitlinear_lambda,
     swap_linear_to_bitlinear,
@@ -78,6 +79,7 @@ __all__ = [
     "freeze_non_adapter_parameters",
     "save_adapter_state",
     "load_adapter_state",
+    "pack_bitlinear_modules",
     "DACCorrectedRMSNorm",
     "apply_dac_corrections",
 ]

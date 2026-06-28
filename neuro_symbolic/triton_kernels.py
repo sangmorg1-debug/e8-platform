@@ -528,7 +528,7 @@ class FusedPackedTernaryLinearTriton(torch.autograd.Function):
         
         from neuro_symbolic.quantization import unpack_ternary
         unpacked = unpack_ternary(w_packed, numel)
-        w_effective = (unpacked * gamma_tensor).view(shape)
+        w_effective = (unpacked * gamma_tensor).view(shape).to(dtype=grad_output.dtype)
         
         grad_output_2d = grad_output.contiguous().view(-1, shape[0])
         grad_x_norm_2d = grad_output_2d @ w_effective
@@ -751,7 +751,7 @@ class FusedPacked2BitLinearTriton(torch.autograd.Function):
         
         from neuro_symbolic.quantization import unpack_2bit
         unpacked = unpack_2bit(w_packed, numel)
-        w_effective = (unpacked * gamma_tensor).view(shape)
+        w_effective = (unpacked * gamma_tensor).view(shape).to(dtype=grad_output.dtype)
         
         grad_output_2d = grad_output.contiguous().view(-1, shape[0])
         grad_x_norm_2d = grad_output_2d @ w_effective

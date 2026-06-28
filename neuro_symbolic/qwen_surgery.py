@@ -8,7 +8,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .quantization import BitLinear
+from .kernels import FusedPacked2BitLinear, FusedPackedTernaryLinear
+from .quantization import BitLinear, pack_2bit, pack_ternary
 
 
 QWEN3_BITLINEAR_TARGETS = frozenset(
@@ -94,7 +95,10 @@ class LowRankAdapter(nn.Module):
         gate_scale = torch.sigmoid(self.hgf_gate) if self.use_hgf else 1.0
         
         if not self.use_dora:
-            return self.base(x) + (self.lora_b(self.lora_a(x)) * (self.scaling * gate_scale))
+            base_out = self.base(x)
+            adapter_in = x.to(dtype=self.lora_a.weight.dtype)
+            adapter_delta = self.lora_b(self.lora_a(adapter_in)) * (self.scaling * gate_scale)
+            return base_out + adapter_delta.to(dtype=base_out.dtype)
         
         W0 = self._get_base_weight()
         delta_W = (self.lora_b.weight @ self.lora_a.weight) * (self.scaling * gate_scale)
@@ -192,6 +196,73 @@ def swap_linear_to_bitlinear(
             swapped += 1
 
     return swapped
+
+
+def pack_bitlinear_modules(
+    model: nn.Module,
+    target_modules: Iterable[str] = QWEN3_BITLINEAR_TARGETS,
+    *,
+    bits: int = 2,
+    exclude_start_layers: int = 0,
+    exclude_end_layers: int = 0,
+) -> int:
+    """Replace selected ``BitLinear`` children with packed inference layers.
+
+    The packed layer is initialized from the BitLinear layer's lambda-1
+    quantized weights, so its forward path should match ``BitLinear`` at
+    ``lambda_t=1``. This is the bridge used for adapter-on-packed experiments:
+    the compressed base becomes the real packed inference module, while LoRA
+    adapters remain the only trainable parameters.
+    """
+    if bits not in {1, 2}:
+        raise ValueError("bits must be 1 for ternary packing or 2 for 2-bit packing.")
+
+    targets = set(target_modules)
+    packed = 0
+
+    target_layers = get_target_decoder_layers(model, exclude_start_layers, exclude_end_layers)
+    if target_layers is None:
+        target_submodules = set(model.modules())
+    else:
+        target_submodules = set()
+        for layer in target_layers:
+            target_submodules.update(layer.modules())
+
+    for parent in model.modules():
+        if parent not in target_submodules:
+            continue
+        for child_name, child in list(parent.named_children()):
+            if child_name not in targets or not isinstance(child, BitLinear):
+                continue
+
+            if bits == 2:
+                packed_layer = FusedPacked2BitLinear(
+                    child.in_features,
+                    child.out_features,
+                    bias=child.bias is not None,
+                    apply_rmsnorm=False,
+                )
+                pack_fn = pack_2bit
+            else:
+                packed_layer = FusedPackedTernaryLinear(
+                    child.in_features,
+                    child.out_features,
+                    bias=child.bias is not None,
+                    apply_rmsnorm=False,
+                )
+                pack_fn = pack_ternary
+
+            packed_layer = packed_layer.to(device=child.weight.device)
+            w_quant, gamma = child.quantize_weights()
+            packed_layer.load_packed_weights(pack_fn(w_quant), float(gamma.detach().cpu()))
+            if child.bias is not None:
+                with torch.no_grad():
+                    packed_layer.bias.copy_(child.bias)
+
+            setattr(parent, child_name, packed_layer)
+            packed += 1
+
+    return packed
 
 
 def add_low_rank_adapters(

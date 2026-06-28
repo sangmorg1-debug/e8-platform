@@ -202,7 +202,7 @@ class FusedPackedTernaryLinearFunction(torch.autograd.Function):
         # PyTorch fallback path
         from neuro_symbolic.quantization import unpack_ternary
         unpacked = unpack_ternary(w_packed, num_elements)
-        w_effective = (unpacked * gamma).view(shape)
+        w_effective = (unpacked * gamma).view(shape).to(dtype=x.dtype)
         
         ctx.save_for_backward(w_packed, torch.tensor(num_elements), torch.tensor(shape), torch.tensor(gamma), bias)
         ctx.orig_shape = x.shape
@@ -223,7 +223,7 @@ class FusedPackedTernaryLinearFunction(torch.autograd.Function):
         
         from neuro_symbolic.quantization import unpack_ternary
         unpacked = unpack_ternary(w_packed, numel)
-        w_effective = (unpacked * gamma).view(shape)
+        w_effective = (unpacked * gamma).view(shape).to(dtype=grad_output.dtype)
         
         grad_output_flat = grad_output.reshape(-1, shape[0])
         grad_x_flat = torch.matmul(grad_output_flat, w_effective)
@@ -288,7 +288,7 @@ class FusedPacked2BitLinearFunction(torch.autograd.Function):
         # PyTorch fallback path
         from neuro_symbolic.quantization import unpack_2bit
         unpacked = unpack_2bit(w_packed, num_elements)
-        w_effective = (unpacked * gamma).view(shape)
+        w_effective = (unpacked * gamma).view(shape).to(dtype=x.dtype)
         
         ctx.save_for_backward(w_packed, torch.tensor(num_elements), torch.tensor(shape), torch.tensor(gamma), bias)
         ctx.orig_shape = x.shape
@@ -309,7 +309,7 @@ class FusedPacked2BitLinearFunction(torch.autograd.Function):
         
         from neuro_symbolic.quantization import unpack_2bit
         unpacked = unpack_2bit(w_packed, numel)
-        w_effective = (unpacked * gamma).view(shape)
+        w_effective = (unpacked * gamma).view(shape).to(dtype=grad_output.dtype)
         
         grad_output_flat = grad_output.reshape(-1, shape[0])
         grad_x_flat = torch.matmul(grad_output_flat, w_effective)
@@ -366,4 +366,3 @@ class FusedPacked2BitLinear(nn.Module):
             return FusedPacked2BitLinearFunction.apply(
                 x_norm, self.w_packed, self.num_elements, self.shape, self.gamma.item(), self.bias
             )
-
