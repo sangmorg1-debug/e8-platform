@@ -1,0 +1,646 @@
+{
+  "mode": "qwen-baseline-compare",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "corpus_jsonl": "benchmarks\\qwen_eval_corpus_v3.jsonl",
+  "eval_split": "validation",
+  "generation_split": "test",
+  "generation_records": 12,
+  "max_new_tokens": 32,
+  "results": [
+    {
+      "name": "full-bfloat16",
+      "status": "ok",
+      "loss": {
+        "loss": 5.815496802330017,
+        "perplexity": 335.4580383300781,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 12,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.18221380506911214,
+        "avg_expected_token_recall": 0.23872949637520913,
+        "records": [
+          {
+            "id": "qa-0004-validation",
+            "category": "validation",
+            "prompt": "Why should longer Project N training use held-out validation?",
+            "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+            "generated": "What are the benefits of using held-out validation in training? What are the potential risks of using held-out validation in training? What are the pros and cons of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.25,
+              "expected_token_recall": 0.3333333333333333,
+              "generated_tokens": 30,
+              "expected_tokens": 18,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0009-architecture",
+            "category": "architecture",
+            "prompt": "Why did Project N stop trying full ternary everything for now?",
+            "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+            "generated": "What is the significance of the name \"Project N\" and its relation to the original project? What is the purpose of the name \"Project N\" in the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13333333333333333,
+              "expected_token_recall": 0.16666666666666666,
+              "generated_tokens": 27,
+              "expected_tokens": 17,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0014-kernels",
+            "category": "kernels",
+            "prompt": "What packed inference bug was fixed during the hybrid proof?",
+            "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+            "generated": "- Quora\nThis is a question about a specific bug that was fixed during the hybrid proof. The question is asking about the packed inference bug, which is",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13043478260869565,
+              "expected_token_recall": 0.15789473684210525,
+              "generated_tokens": 27,
+              "expected_tokens": 19,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0019-objective",
+            "category": "objective",
+            "prompt": "What does answer-only QA-SFT mask out?",
+            "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+            "generated": "Answer only QA-SFT is a type of QA system that only outputs a single answer, and it is not designed to handle multiple answers. This means that when",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.20833333333333334,
+              "expected_token_recall": 0.2631578947368421,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 5
+            }
+          },
+          {
+            "id": "qa-0024-objective",
+            "category": "objective",
+            "prompt": "What held-out metric is the current optimization target?",
+            "expected": "The current target is held-out generation quality, measured with exact substring, token-overlap F1, and expected-token recall.",
+            "generated": "What is the current optimization target for the model? What is the current model's performance on the test set? What is the current model's performance on the training",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.163265306122449,
+              "expected_token_recall": 0.21052631578947367,
+              "generated_tokens": 30,
+              "expected_tokens": 19,
+              "overlap_tokens": 4
+            }
+          },
+          {
+            "id": "qa-0029-data",
+            "category": "data",
+            "prompt": "What kind of corpus is qwen_eval_corpus_v1?",
+            "expected": "It is a deterministic local engineering corpus built from Project N documents and curated prompt-answer rows.",
+            "generated": "What is the purpose of this corpus? What is the structure of the corpus? What is the training data source for this corpus? What is the training method used",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08695652173913043,
+              "expected_token_recall": 0.11764705882352941,
+              "generated_tokens": 29,
+              "expected_tokens": 17,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0034-generation",
+            "category": "generation",
+            "prompt": "What does token-overlap F1 measure?",
+            "expected": "Token-overlap F1 balances generated-token precision and expected-token recall using lexical token overlap.",
+            "generated": "How is it calculated? What is the difference between token-overlap F1 and F1 score? What is the difference between token-overlap F1 and F",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.3,
+              "expected_token_recall": 0.4,
+              "generated_tokens": 25,
+              "expected_tokens": 15,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0039-distillation",
+            "category": "distillation",
+            "prompt": "Why did Project N prefer cached lambda-zero distillation for the hybrid baseline?",
+            "expected": "Cached lambda-zero distillation was faster, stable, and recovered the attention_gate hybrid better than the earlier broad target attempts.",
+            "generated": "What are the key factors that influenced the decision to use cached lambda-zero distillation in the hybrid baseline? What are the potential benefits and drawbacks of using cached lambda",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.32,
+              "expected_token_recall": 0.4,
+              "generated_tokens": 30,
+              "expected_tokens": 19,
+              "overlap_tokens": 8
+            }
+          },
+          {
+            "id": "qa-0044-architecture",
+            "category": "architecture",
+            "prompt": "Why leave up_proj and down_proj full precision for now?",
+            "expected": "Prior ablations showed MLP compression was the hardest part, and leaving up_proj and down_proj full precision preserved more quality.",
+            "generated": "What is the purpose of this? What is the correct way to use it?\n\nI'm a beginner in machine learning, and I'm trying to implement a model",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08,
+              "expected_token_recall": 0.09523809523809523,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0049-packing",
+            "category": "packing",
+            "prompt": "What does a small pack/reload loss delta mean?",
+            "expected": "A small pack/reload loss delta means serialization and packed inference are not introducing a major extra regression.",
+            "generated": "How does it affect the performance of a system? What are the implications for the design of the system? What are the possible causes of this loss? What are",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1276595744680851,
+              "expected_token_recall": 0.16666666666666666,
+              "generated_tokens": 29,
+              "expected_tokens": 18,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0054-vram",
+            "category": "vram",
+            "prompt": "What does optimizer_state_entries report?",
+            "expected": "optimizer_state_entries reports how many parameter states the block-cycling optimizer is currently holding.",
+            "generated": "How does it work? What is the purpose of the optimizer_state_entries in the context of the model? What is the difference between optimizer_state_entries and optimizer_state",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.31111111111111117,
+              "expected_token_recall": 0.4666666666666667,
+              "generated_tokens": 25,
+              "expected_tokens": 13,
+              "overlap_tokens": 7
+            }
+          },
+          {
+            "id": "qa-0059-release",
+            "category": "release",
+            "prompt": "What has Project N already proven mechanically?",
+            "expected": "Project N has mechanically proven Qwen layer surgery, hybrid BitLinear recovery, block-cycling VRAM control, and packed reload checks under the 6GB target.",
+            "generated": "What is the significance of the project in the context of the future? What is the role of the project in the context of the future? What is the significance",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.07547169811320756,
+              "expected_token_recall": 0.08695652173913043,
+              "generated_tokens": 30,
+              "expected_tokens": 23,
+              "overlap_tokens": 2
+            }
+          }
+        ]
+      },
+      "load_seconds": 3.4489415000134613,
+      "peak_allocated_mb": 1273.14599609375,
+      "peak_reserved_mb": 1310.0,
+      "memory": {
+        "allocated_mb": 1145.0185546875,
+        "reserved_mb": 1310.0,
+        "peak_allocated_mb": 1273.14599609375,
+        "peak_reserved_mb": 1310.0
+      }
+    },
+    {
+      "name": "bitsandbytes-8bit",
+      "status": "ok",
+      "loss": {
+        "loss": 5.820473730564117,
+        "perplexity": 337.1317138671875,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 12,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.1696142322458416,
+        "avg_expected_token_recall": 0.22228212795415647,
+        "records": [
+          {
+            "id": "qa-0004-validation",
+            "category": "validation",
+            "prompt": "Why should longer Project N training use held-out validation?",
+            "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+            "generated": "What are the benefits of using held-out validation in training? What are the potential risks of using held-out validation in training? What are the pros and cons of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.25,
+              "expected_token_recall": 0.3333333333333333,
+              "generated_tokens": 30,
+              "expected_tokens": 18,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0009-architecture",
+            "category": "architecture",
+            "prompt": "Why did Project N stop trying full ternary everything for now?",
+            "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+            "generated": "What is the significance of the name \"Project N\" and its relation to the original project? What is the significance of the name \"N\" in the context",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13333333333333333,
+              "expected_token_recall": 0.16666666666666666,
+              "generated_tokens": 27,
+              "expected_tokens": 17,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0014-kernels",
+            "category": "kernels",
+            "prompt": "What packed inference bug was fixed during the hybrid proof?",
+            "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+            "generated": "- Quora\nThis is a question about a specific bug in a programming language or framework. The user is asking about a packed inference bug that was fixed during",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1276595744680851,
+              "expected_token_recall": 0.15789473684210525,
+              "generated_tokens": 28,
+              "expected_tokens": 19,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0019-objective",
+            "category": "objective",
+            "prompt": "What does answer-only QA-SFT mask out?",
+            "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+            "generated": "Answer only QA-SFT is a type of QA system that only outputs the answer, not the reasoning. It is designed to be more efficient and faster, but",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2553191489361702,
+              "expected_token_recall": 0.3157894736842105,
+              "generated_tokens": 28,
+              "expected_tokens": 19,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0024-objective",
+            "category": "objective",
+            "prompt": "What held-out metric is the current optimization target?",
+            "expected": "The current target is held-out generation quality, measured with exact substring, token-overlap F1, and expected-token recall.",
+            "generated": "What is the current optimization target? What is the current optimization target? What is the current optimization target? What is the current optimization target? What is the current",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1702127659574468,
+              "expected_token_recall": 0.21052631578947367,
+              "generated_tokens": 28,
+              "expected_tokens": 19,
+              "overlap_tokens": 4
+            }
+          },
+          {
+            "id": "qa-0029-data",
+            "category": "data",
+            "prompt": "What kind of corpus is qwen_eval_corpus_v1?",
+            "expected": "It is a deterministic local engineering corpus built from Project N documents and curated prompt-answer rows.",
+            "generated": "What is the purpose of this corpus? What are the features of this corpus? What is the structure of the corpus? What are the data sources of this corpus",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08695652173913043,
+              "expected_token_recall": 0.11764705882352941,
+              "generated_tokens": 29,
+              "expected_tokens": 17,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0034-generation",
+            "category": "generation",
+            "prompt": "What does token-overlap F1 measure?",
+            "expected": "Token-overlap F1 balances generated-token precision and expected-token recall using lexical token overlap.",
+            "generated": "How is it calculated? What is the difference between token-overlap F1 and F1 score? What is the difference between token-overlap F1 and F",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.3,
+              "expected_token_recall": 0.4,
+              "generated_tokens": 25,
+              "expected_tokens": 15,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0039-distillation",
+            "category": "distillation",
+            "prompt": "Why did Project N prefer cached lambda-zero distillation for the hybrid baseline?",
+            "expected": "Cached lambda-zero distillation was faster, stable, and recovered the attention_gate hybrid better than the earlier broad target attempts.",
+            "generated": "What are the key factors that influenced the decision to choose this specific approach over other alternatives?\n\nThe question is asking about the reasons behind Project N's preference for cached",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.11764705882352941,
+              "expected_token_recall": 0.15,
+              "generated_tokens": 31,
+              "expected_tokens": 19,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0044-architecture",
+            "category": "architecture",
+            "prompt": "Why leave up_proj and down_proj full precision for now?",
+            "expected": "Prior ablations showed MLP compression was the hardest part, and leaving up_proj and down_proj full precision preserved more quality.",
+            "generated": "What is the purpose of this? What is the correct way to use it?\n\nI'm a student of machine learning, and I'm trying to implement a model",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08,
+              "expected_token_recall": 0.09523809523809523,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0049-packing",
+            "category": "packing",
+            "prompt": "What does a small pack/reload loss delta mean?",
+            "expected": "A small pack/reload loss delta means serialization and packed inference are not introducing a major extra regression.",
+            "generated": "How does it affect the performance of a system? What are the implications for the design of the system? What are the possible causes of this loss? What are",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1276595744680851,
+              "expected_token_recall": 0.16666666666666666,
+              "generated_tokens": 29,
+              "expected_tokens": 18,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0054-vram",
+            "category": "vram",
+            "prompt": "What does optimizer_state_entries report?",
+            "expected": "optimizer_state_entries reports how many parameter states the block-cycling optimizer is currently holding.",
+            "generated": "How does it work? What is the purpose of the optimizer_state_entries in the context of the model? What is the purpose of the optimizer_state_entries in the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.31111111111111117,
+              "expected_token_recall": 0.4666666666666667,
+              "generated_tokens": 26,
+              "expected_tokens": 13,
+              "overlap_tokens": 7
+            }
+          },
+          {
+            "id": "qa-0059-release",
+            "category": "release",
+            "prompt": "What has Project N already proven mechanically?",
+            "expected": "Project N has mechanically proven Qwen layer surgery, hybrid BitLinear recovery, block-cycling VRAM control, and packed reload checks under the 6GB target.",
+            "generated": "What is the significance of the project in the context of the future? What are the possible future applications of the project? What is the role of the project in",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.07547169811320756,
+              "expected_token_recall": 0.08695652173913043,
+              "generated_tokens": 30,
+              "expected_tokens": 23,
+              "overlap_tokens": 2
+            }
+          }
+        ]
+      },
+      "load_seconds": 4.536710799991852,
+      "peak_allocated_mb": 1847.2822265625,
+      "peak_reserved_mb": 1932.0,
+      "memory": {
+        "allocated_mb": 1097.568359375,
+        "reserved_mb": 1932.0,
+        "peak_allocated_mb": 1847.2822265625,
+        "peak_reserved_mb": 1932.0
+      }
+    },
+    {
+      "name": "bitsandbytes-4bit-nf4",
+      "status": "ok",
+      "loss": {
+        "loss": 5.849027156829834,
+        "perplexity": 346.896728515625,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 12,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.12277628305179687,
+        "avg_expected_token_recall": 0.1587460855178583,
+        "records": [
+          {
+            "id": "qa-0004-validation",
+            "category": "validation",
+            "prompt": "Why should longer Project N training use held-out validation?",
+            "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+            "generated": "What are the benefits of using held-out validation for training models in machine learning? What are the pros and cons of using held-out validation for training models in machine",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.24489795918367346,
+              "expected_token_recall": 0.3333333333333333,
+              "generated_tokens": 31,
+              "expected_tokens": 18,
+              "overlap_tokens": 6
+            }
+          },
+          {
+            "id": "qa-0009-architecture",
+            "category": "architecture",
+            "prompt": "Why did Project N stop trying full ternary everything for now?",
+            "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+            "generated": "What are the reasons behind this decision?\n\nAs an AI assistant, I can't provide information about specific events or decisions. However, I can explain the general reasons",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13043478260869565,
+              "expected_token_recall": 0.16666666666666666,
+              "generated_tokens": 28,
+              "expected_tokens": 17,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0014-kernels",
+            "category": "kernels",
+            "prompt": "What packed inference bug was fixed during the hybrid proof?",
+            "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+            "generated": "- Quora\nWhat packed inference bug was fixed during the hybrid proof?\nI'm trying to write a code that uses the hybrid proof, and I'm wondering",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.17391304347826086,
+              "expected_token_recall": 0.21052631578947367,
+              "generated_tokens": 27,
+              "expected_tokens": 19,
+              "overlap_tokens": 4
+            }
+          },
+          {
+            "id": "qa-0019-objective",
+            "category": "objective",
+            "prompt": "What does answer-only QA-SFT mask out?",
+            "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+            "generated": "How does it work?\n\nAnswer only QA-SFT is a type of question answering system that is designed to answer only the questions that are asked, and it does",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2916666666666667,
+              "expected_token_recall": 0.3684210526315789,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 7
+            }
+          },
+          {
+            "id": "qa-0024-objective",
+            "category": "objective",
+            "prompt": "What held-out metric is the current optimization target?",
+            "expected": "The current target is held-out generation quality, measured with exact substring, token-overlap F1, and expected-token recall.",
+            "generated": "What are the possible reasons for this? What are the possible solutions? What are the possible implications for the future of the organization? What are the possible benefits and",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08333333333333333,
+              "expected_token_recall": 0.10526315789473684,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0029-data",
+            "category": "data",
+            "prompt": "What kind of corpus is qwen_eval_corpus_v1?",
+            "expected": "It is a deterministic local engineering corpus built from Project N documents and curated prompt-answer rows.",
+            "generated": "What is its main purpose? What are the key features of this corpus? What are the main topics it covers? What are the main contents of the evaluation tasks",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13043478260869565,
+              "expected_token_recall": 0.17647058823529413,
+              "generated_tokens": 29,
+              "expected_tokens": 17,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0034-generation",
+            "category": "generation",
+            "prompt": "What does token-overlap F1 measure?",
+            "expected": "Token-overlap F1 balances generated-token precision and expected-token recall using lexical token overlap.",
+            "generated": "How does it relate to the concept of \"token\" in the context of the problem statement? What are the implications of this for the model's performance? What",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.046511627906976744,
+              "expected_token_recall": 0.06666666666666667,
+              "generated_tokens": 28,
+              "expected_tokens": 15,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0039-distillation",
+            "category": "distillation",
+            "prompt": "Why did Project N prefer cached lambda-zero distillation for the hybrid baseline?",
+            "expected": "Cached lambda-zero distillation was faster, stable, and recovered the attention_gate hybrid better than the earlier broad target attempts.",
+            "generated": "What are the key factors that influenced this decision? Additionally, what are the implications of this decision for the future of the project and the broader field of machine learning",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.12,
+              "expected_token_recall": 0.15,
+              "generated_tokens": 30,
+              "expected_tokens": 19,
+              "overlap_tokens": 3
+            }
+          },
+          {
+            "id": "qa-0044-architecture",
+            "category": "architecture",
+            "prompt": "Why leave up_proj and down_proj full precision for now?",
+            "expected": "Prior ablations showed MLP compression was the hardest part, and leaving up_proj and down_proj full precision preserved more quality.",
+            "generated": "Or should I use a different approach to compute the output? For example, using the same input and output as the original model, but with the same number of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08,
+              "expected_token_recall": 0.09523809523809523,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0049-packing",
+            "category": "packing",
+            "prompt": "What does a small pack/reload loss delta mean?",
+            "expected": "A small pack/reload loss delta means serialization and packed inference are not introducing a major extra regression.",
+            "generated": "How does this affect the system? What are the implications for the user? What are the implications for the system? What are the implications for the user? What",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.043478260869565216,
+              "expected_token_recall": 0.05555555555555555,
+              "generated_tokens": 28,
+              "expected_tokens": 18,
+              "overlap_tokens": 1
+            }
+          },
+          {
+            "id": "qa-0054-vram",
+            "category": "vram",
+            "prompt": "What does optimizer_state_entries report?",
+            "expected": "optimizer_state_entries reports how many parameter states the block-cycling optimizer is currently holding.",
+            "generated": "How does it work? What are the implications for the user? What are the possible errors and how to fix them? What are the possible warnings and how to",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.09090909090909091,
+              "expected_token_recall": 0.13333333333333333,
+              "generated_tokens": 29,
+              "expected_tokens": 13,
+              "overlap_tokens": 2
+            }
+          },
+          {
+            "id": "qa-0059-release",
+            "category": "release",
+            "prompt": "What has Project N already proven mechanically?",
+            "expected": "Project N has mechanically proven Qwen layer surgery, hybrid BitLinear recovery, block-cycling VRAM control, and packed reload checks under the 6GB target.",
+            "generated": "What are the key findings of the study on the effect of the new technology on the economy? What are the implications for the future of the technology? What are",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.03773584905660378,
+              "expected_token_recall": 0.043478260869565216,
+              "generated_tokens": 30,
+              "expected_tokens": 23,
+              "overlap_tokens": 1
+            }
+          }
+        ]
+      },
+      "load_seconds": 2.086117099999683,
+      "peak_allocated_mb": 1258.419921875,
+      "peak_reserved_mb": 1548.0,
+      "memory": {
+        "allocated_mb": 910.45068359375,
+        "reserved_mb": 1548.0,
+        "peak_allocated_mb": 1258.419921875,
+        "peak_reserved_mb": 1548.0
+      }
+    }
+  ],
+  "summary": {
+    "successful": 3,
+    "failed": 0,
+    "best_generation": {
+      "name": "full-bfloat16",
+      "score": 0.42094330144432124
+    },
+    "lowest_peak_mb": {
+      "name": "bitsandbytes-4bit-nf4",
+      "peak_allocated_mb": 1258.419921875
+    }
+  }
+}

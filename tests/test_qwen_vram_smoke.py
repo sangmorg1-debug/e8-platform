@@ -125,6 +125,30 @@ def test_prepare_qwen_for_block_cycling_accepts_target_family_and_scaling_mode()
     assert {module.scaling_mode for module in model.modules() if isinstance(module, BitLinear)} == {"row-mean"}
 
 
+def test_prepare_qwen_for_block_cycling_accepts_boundary_exclusions():
+    from examples.qwen_vram_smoke import prepare_qwen_for_block_cycling
+
+    model = TinyQwen(layers=4)
+
+    setup = prepare_qwen_for_block_cycling(
+        model,
+        use_checkpoint=False,
+        lambda_value=1.0,
+        lr=1e-3,
+        inactive_lr=0.0,
+        target_modules=("q_proj",),
+        exclude_start_layers=1,
+        exclude_end_layers=1,
+    )
+
+    assert setup.swapped_modules == 2
+    assert len(setup.blocks) == 2
+    assert not isinstance(model.model.layers[0].self_attn.q_proj, BitLinear)
+    assert isinstance(model.model.layers[1].self_attn.q_proj, BitLinear)
+    assert isinstance(model.model.layers[2].self_attn.q_proj, BitLinear)
+    assert not isinstance(model.model.layers[3].self_attn.q_proj, BitLinear)
+
+
 def test_target_modules_for_family_supports_fine_mlp_and_attention_hybrids():
     from examples.qwen_vram_smoke import target_modules_for_family
 
@@ -802,6 +826,10 @@ def test_hybrid_pack_parser_accepts_corpus_generation_and_e8_compare_options():
         "--compare-e8-embeddings",
         "--e8-pack-out",
         "artifacts/e8.pt",
+        "--exclude-start-layers",
+        "2",
+        "--exclude-end-layers",
+        "2",
     ])
 
     assert args.corpus_jsonl == "benchmarks/qwen_eval_corpus_v1.jsonl"
@@ -819,6 +847,8 @@ def test_hybrid_pack_parser_accepts_corpus_generation_and_e8_compare_options():
     assert args.max_new_tokens == 24
     assert args.compare_e8_embeddings is True
     assert args.e8_pack_out == "artifacts/e8.pt"
+    assert args.exclude_start_layers == 2
+    assert args.exclude_end_layers == 2
 
 
 def test_validate_heldout_training_args_requires_corpus_for_long_runs():

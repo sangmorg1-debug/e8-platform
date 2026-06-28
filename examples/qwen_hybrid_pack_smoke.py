@@ -170,6 +170,8 @@ def run_pack_smoke(args) -> dict[str, object]:
         inactive_lr=args.inactive_lr,
         target_modules=target_modules,
         scaling_mode=args.scaling_mode,
+        exclude_start_layers=args.exclude_start_layers,
+        exclude_end_layers=args.exclude_end_layers,
     )
 
     print("Training hybrid target before packing...")
@@ -231,6 +233,8 @@ def run_pack_smoke(args) -> dict[str, object]:
         device,
         target_modules=target_modules,
         quantize_embeddings=args.quantize_embeddings,
+        exclude_start_layers=args.exclude_start_layers,
+        exclude_end_layers=args.exclude_end_layers,
     )
     if args.compare_e8_embeddings:
         save_packed_qwen_model(
@@ -240,6 +244,8 @@ def run_pack_smoke(args) -> dict[str, object]:
             device,
             target_modules=target_modules,
             quantize_embeddings=True,
+            exclude_start_layers=args.exclude_start_layers,
+            exclude_end_layers=args.exclude_end_layers,
         )
     source_peak = cuda_memory_snapshot(device)
 
@@ -304,6 +310,8 @@ def run_pack_smoke(args) -> dict[str, object]:
         "target_family": args.target_family,
         "target_modules": list(target_modules),
         "scaling_mode": args.scaling_mode,
+        "exclude_start_layers": args.exclude_start_layers,
+        "exclude_end_layers": args.exclude_end_layers,
         "train_objective": args.train_objective,
         "mixed_qa_ratio": args.mixed_qa_ratio if args.train_objective == "mixed-lm-qa-sft" else None,
         "corpus_jsonl": args.corpus_jsonl,
@@ -358,6 +366,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--mixed-qa-ratio", type=float, default=0.5)
     parser.add_argument("--target-family", choices=tuple(TARGET_FAMILIES), default="attention_gate")
     parser.add_argument("--scaling-mode", choices=SUPPORTED_SCALING_MODES, default="mean")
+    parser.add_argument("--exclude-start-layers", type=int, default=0)
+    parser.add_argument("--exclude-end-layers", type=int, default=0)
     parser.add_argument("--schedule", choices=SUPPORTED_SCHEDULES, default="full-ternary")
     parser.add_argument("--steps", type=int, default=112)
     parser.add_argument("--rotate-every", type=int, default=1)

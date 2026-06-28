@@ -135,6 +135,8 @@ def prepare_qwen_for_block_cycling(
     inactive_lr: float = 1e-5,
     target_modules=QWEN3_BITLINEAR_TARGETS,
     scaling_mode: str = "mean",
+    exclude_start_layers: int = 0,
+    exclude_end_layers: int = 0,
 ) -> QwenBlockCyclingSetup:
     """Prepare a Qwen/Llama-shaped model for one-block-at-a-time training."""
     swapped = swap_linear_to_bitlinear(
@@ -142,6 +144,8 @@ def prepare_qwen_for_block_cycling(
         target_modules=target_modules,
         use_checkpoint=use_checkpoint,
         scaling_mode=scaling_mode,
+        exclude_start_layers=exclude_start_layers,
+        exclude_end_layers=exclude_end_layers,
     )
     freeze_non_bitlinear(model)
     set_bitlinear_lambda(model, lambda_value)
