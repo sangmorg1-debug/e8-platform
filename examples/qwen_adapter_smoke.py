@@ -467,7 +467,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dtype", choices=("float32", "float16", "bfloat16"), default="bfloat16")
     parser.add_argument("--no-checkpoint", dest="use_checkpoint", action="store_false")
     parser.set_defaults(use_checkpoint=True)
-    parser.add_argument("--corpus-jsonl", default="benchmarks/qwen_eval_corpus_v2.jsonl")
+    parser.add_argument("--corpus-jsonl", default="benchmarks/qwen_eval_corpus_v4.jsonl")
     parser.add_argument("--train-split", choices=("train", "validation", "test"), default="train")
     parser.add_argument("--eval-split", choices=("train", "validation", "test"), default="validation")
     parser.add_argument("--generation-split", choices=("train", "validation", "test"), default="test")

@@ -1041,6 +1041,59 @@ def test_eval_corpus_parser_supports_heldout_natural_qa_alias():
     assert args.natural_qa_val_count == 8
 
 
+def test_eval_corpus_parser_supports_natural_qa_test_holdout():
+    from examples.qwen_eval_corpus import build_parser
+
+    args = build_parser().parse_args([
+        "--include-natural-qa",
+        "--natural-qa-val-count",
+        "8",
+        "--natural-qa-test-count",
+        "16",
+    ])
+
+    assert args.include_natural_qa is True
+    assert args.natural_qa_val_count == 8
+    assert args.natural_qa_test_count == 16
+
+
+def test_qwen_corpus_defaults_point_to_v4_gate():
+    from examples.qwen_adapter_smoke import build_parser as build_adapter_parser
+    from examples.qwen_baseline_compare import build_parser as build_baseline_parser
+    from examples.qwen_eval_corpus import build_parser as build_corpus_parser
+
+    assert build_corpus_parser().parse_args([]).out == "benchmarks/qwen_eval_corpus_v4.jsonl"
+    assert build_adapter_parser().parse_args([]).corpus_jsonl == "benchmarks/qwen_eval_corpus_v4.jsonl"
+    assert build_baseline_parser().parse_args([]).corpus_jsonl == "benchmarks/qwen_eval_corpus_v4.jsonl"
+
+
+def test_augmented_natural_qa_records_can_hold_out_validation_and_test():
+    from examples.qwen_eval_corpus import augmented_natural_qa_records
+
+    records = [
+        {"category": "science", "prompt": "Prompt A?", "expected": "Answer A."},
+        {"category": "math", "prompt": "Prompt B?", "expected": "Answer B."},
+        {"category": "geo", "prompt": "Prompt C?", "expected": "Answer C."},
+        {"category": "history", "prompt": "Prompt D?", "expected": "Answer D."},
+    ]
+
+    rows = augmented_natural_qa_records(
+        records,
+        augmentations_per_record=2,
+        val_count=1,
+        test_count=2,
+    )
+
+    split_counts = {
+        split: sum(1 for row in rows if row["split"] == split)
+        for split in ("train", "validation", "test")
+    }
+    assert split_counts == {"train": 3, "validation": 1, "test": 2}
+    assert [row["id"] for row in rows if row["split"] == "validation"] == ["nat-0000-science"]
+    assert [row["id"] for row in rows if row["split"] == "test"] == ["nat-0001-math", "nat-0002-geo"]
+    assert all(not str(row["id"]).startswith("nat-aug-") for row in rows if row["split"] != "train")
+
+
 def test_eval_corpus_builder_rejects_negative_natural_qa_counts():
     from examples.qwen_eval_corpus import augmented_natural_qa_records
 
@@ -1061,6 +1114,13 @@ def test_eval_corpus_builder_rejects_negative_natural_qa_counts():
         assert "val_count" in str(exc)
     else:
         raise AssertionError("expected ValueError for negative val_count")
+
+    try:
+        augmented_natural_qa_records(records, test_count=-1)
+    except ValueError as exc:
+        assert "test_count" in str(exc)
+    else:
+        raise AssertionError("expected ValueError for negative test_count")
 
 
 def test_baseline_compare_summarizes_success_and_failure_results():

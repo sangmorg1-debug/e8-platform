@@ -338,7 +338,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-name", default=MODEL_NAME)
     parser.add_argument("--dtype", choices=("float32", "float16", "bfloat16"), default="bfloat16")
-    parser.add_argument("--corpus-jsonl", default="benchmarks/qwen_eval_corpus_v3.jsonl")
+    parser.add_argument("--corpus-jsonl", default="benchmarks/qwen_eval_corpus_v4.jsonl")
     parser.add_argument("--eval-split", choices=("train", "validation", "test"), default="validation")
     parser.add_argument("--generation-split", choices=("train", "validation", "test"), default="validation")
     parser.add_argument("--seq-len", type=int, default=64)
