@@ -612,6 +612,34 @@ def _normalized_substring_text(text: str) -> str:
     return " ".join(_raw_text_tokens(text))
 
 
+_SENTENCE_TRANSFORMER_MODEL = None
+
+def _get_semantic_similarity(generated: str, expected: str) -> float:
+    global _SENTENCE_TRANSFORMER_MODEL
+    try:
+        from sentence_transformers import SentenceTransformer
+        import torch.nn.functional as F
+        if _SENTENCE_TRANSFORMER_MODEL is None:
+            _SENTENCE_TRANSFORMER_MODEL = SentenceTransformer("all-MiniLM-L6-v2")
+        
+        # Disable tokenizers parallelism warning
+        import os
+        os.environ["TOKENIZERS_PARALLELISM"] = "false"
+        
+        embeddings = _SENTENCE_TRANSFORMER_MODEL.encode([generated, expected], convert_to_tensor=True)
+        sim = F.cosine_similarity(embeddings[0].unsqueeze(0), embeddings[1].unsqueeze(0))
+        return float(sim.item())
+    except Exception:
+        return 0.0
+
+def _calculate_ngram_repetition(tokens: list[str], n: int) -> float:
+    if len(tokens) < n:
+        return 0.0
+    ngrams = [tuple(tokens[i:i+n]) for i in range(len(tokens) - n + 1)]
+    unique_ngrams = set(ngrams)
+    return 1.0 - (len(unique_ngrams) / len(ngrams))
+
+
 def score_generation_text(generated: str, expected: str) -> dict[str, object]:
     generated_tokens = _score_tokens(generated)
     expected_tokens = _score_tokens(expected)
@@ -631,6 +659,12 @@ def score_generation_text(generated: str, expected: str) -> dict[str, object]:
     f1 = (2 * precision * recall / (precision + recall)) if precision + recall else 0.0
     expected_substring = _normalized_substring_text(expected)
     generated_substring = _normalized_substring_text(generated)
+    
+    # Calculate additional metrics
+    rep_2g = _calculate_ngram_repetition(generated_tokens, 2)
+    rep_3g = _calculate_ngram_repetition(generated_tokens, 3)
+    sem_sim = _get_semantic_similarity(generated, expected)
+    
     return {
         "exact_substring": bool(expected_substring and expected_substring in generated_substring),
         "token_overlap_f1": f1,
@@ -638,6 +672,9 @@ def score_generation_text(generated: str, expected: str) -> dict[str, object]:
         "generated_tokens": len(_raw_text_tokens(generated)),
         "expected_tokens": len(_raw_text_tokens(expected)),
         "overlap_tokens": overlap,
+        "repetition_2gram_rate": rep_2g,
+        "repetition_3gram_rate": rep_3g,
+        "semantic_similarity": sem_sim,
     }
 
 
@@ -709,16 +746,25 @@ def evaluate_generation_quality(
             "exact_substring_rate": 0.0,
             "avg_token_overlap_f1": 0.0,
             "avg_expected_token_recall": 0.0,
+            "avg_repetition_2gram_rate": 0.0,
+            "avg_repetition_3gram_rate": 0.0,
+            "avg_semantic_similarity": 0.0,
             "records": [],
         }
     exact = sum(1 for row in rows if row["score"]["exact_substring"])
     avg_f1 = sum(float(row["score"]["token_overlap_f1"]) for row in rows) / count
     avg_recall = sum(float(row["score"]["expected_token_recall"]) for row in rows) / count
+    avg_rep_2g = sum(float(row["score"].get("repetition_2gram_rate", 0.0)) for row in rows) / count
+    avg_rep_3g = sum(float(row["score"].get("repetition_3gram_rate", 0.0)) for row in rows) / count
+    avg_sem_sim = sum(float(row["score"].get("semantic_similarity", 0.0)) for row in rows) / count
     return {
         "count": count,
         "exact_substring_rate": exact / count,
         "avg_token_overlap_f1": avg_f1,
         "avg_expected_token_recall": avg_recall,
+        "avg_repetition_2gram_rate": avg_rep_2g,
+        "avg_repetition_3gram_rate": avg_rep_3g,
+        "avg_semantic_similarity": avg_sem_sim,
         "records": rows,
     }
 
