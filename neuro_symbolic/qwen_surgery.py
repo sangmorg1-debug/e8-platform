@@ -70,14 +70,25 @@ class LowRankAdapter(nn.Module):
         return self.base(x) + (self.lora_b(self.lora_a(x)) * self.scaling)
 
 
-def get_target_decoder_layers(model: nn.Module, exclude_start_layers: int = 0, exclude_end_layers: int = 0) -> list[nn.Module]:
-    """Helper to collect decoder layers, skipping excluded ones at boundary."""
+def get_target_decoder_layers(
+    model: nn.Module,
+    exclude_start_layers: int = 0,
+    exclude_end_layers: int = 0,
+) -> list[nn.Module] | None:
+    """Collect decoder layers, skipping excluded boundaries when a stack exists."""
+    if exclude_start_layers < 0:
+        raise ValueError("exclude_start_layers must be >= 0.")
+    if exclude_end_layers < 0:
+        raise ValueError("exclude_end_layers must be >= 0.")
+
     try:
         layers = list(_find_decoder_layers(model))
     except ValueError:
-        return []
+        return None
 
     end_idx = len(layers) - exclude_end_layers
+    if end_idx <= exclude_start_layers:
+        return []
     return layers[exclude_start_layers:end_idx]
 
 
@@ -105,12 +116,12 @@ def swap_linear_to_bitlinear(
     swapped = 0
 
     target_layers = get_target_decoder_layers(model, exclude_start_layers, exclude_end_layers)
-    if target_layers:
+    if target_layers is None:
+        target_submodules = set(model.modules())
+    else:
         target_submodules = set()
         for layer in target_layers:
             target_submodules.update(layer.modules())
-    else:
-        target_submodules = set(model.modules())
 
     for parent in model.modules():
         if parent not in target_submodules:
@@ -153,12 +164,12 @@ def add_low_rank_adapters(
     wrapped = 0
 
     target_layers = get_target_decoder_layers(model, exclude_start_layers, exclude_end_layers)
-    if target_layers:
+    if target_layers is None:
+        target_submodules = set(model.modules())
+    else:
         target_submodules = set()
         for layer in target_layers:
             target_submodules.update(layer.modules())
-    else:
-        target_submodules = set(model.modules())
 
     for parent in model.modules():
         if parent not in target_submodules:

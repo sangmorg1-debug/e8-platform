@@ -82,6 +82,52 @@ def test_boundary_isolation_adapter_exclusion():
         assert has_adapter
 
 
+def test_boundary_isolation_all_layers_excluded_swaps_none():
+    model = TinyQwen(hidden_size=8, layers=4)
+
+    swapped = swap_linear_to_bitlinear(
+        model,
+        exclude_start_layers=2,
+        exclude_end_layers=2,
+    )
+
+    assert swapped == 0
+    assert not any(isinstance(module, BitLinear) for module in model.modules())
+
+
+def test_boundary_isolation_all_layers_excluded_wraps_none():
+    model = TinyQwen(hidden_size=8, layers=4)
+    swap_linear_to_bitlinear(model)
+
+    wrapped = add_low_rank_adapters(
+        model,
+        exclude_start_layers=2,
+        exclude_end_layers=2,
+        rank=4,
+    )
+
+    assert wrapped == 0
+    assert not any(isinstance(module, LowRankAdapter) for module in model.modules())
+
+
+def test_boundary_isolation_rejects_negative_exclusions():
+    model = TinyQwen(hidden_size=8, layers=4)
+
+    try:
+        swap_linear_to_bitlinear(model, exclude_start_layers=-1)
+    except ValueError as exc:
+        assert "exclude_start_layers" in str(exc)
+    else:
+        raise AssertionError("negative exclude_start_layers should fail")
+
+    try:
+        add_low_rank_adapters(model, exclude_end_layers=-1)
+    except ValueError as exc:
+        assert "exclude_end_layers" in str(exc)
+    else:
+        raise AssertionError("negative exclude_end_layers should fail")
+
+
 def test_low_rank_adapter_device_dtype_fallback():
     # Test wrapping a module with only buffers (no parameters)
     base = MockBufferOnlyModule()
