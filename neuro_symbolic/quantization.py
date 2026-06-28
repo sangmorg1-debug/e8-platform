@@ -94,11 +94,14 @@ class BitLinear(nn.Module):
     Includes pre-projection RMSNorm, dynamic lambda scheduling, and STE.
     """
     def __init__(self, in_features: int, out_features: int, bias: bool = False, eps: float = 1e-8,
-                 use_checkpoint: bool = False, apply_rmsnorm: bool = True, scaling_mode: str = "mean"):
+                 use_checkpoint: bool = False, apply_rmsnorm: bool = True, scaling_mode: str = "mean",
+                 use_dsq: bool = False, dsq_alpha: float = 0.5):
         super().__init__()
         self.in_features = in_features
         self.out_features = out_features
         self.eps = eps
+        self.use_dsq = use_dsq
+        self.dsq_alpha = dsq_alpha
         # 'mean' is the original BitNet b1.58 AbsMean scheme. 'median' is the
         # BitNet b1.58 Reloaded finding: median-based gamma scaling measurably
         # improves stability specifically for small from-scratch networks.
@@ -176,22 +179,45 @@ class BitLinear(nn.Module):
         x_norm = self.rms_norm(x) if self.apply_rmsnorm else x
 
         if self.frozen:
-            # self.weight already IS the effective (ternary * gamma) weight -
-            # reconstructed from the real packed/compressed representation.
             w_q = self.weight
+            x_proj = x_norm
         else:
+            if getattr(self, "use_dsq", False):
+                in_features = self.in_features
+                x_flat = x_norm.reshape(-1, in_features)
+                act_max = x_flat.abs().max(dim=0).values
+                weight_max = self.weight.abs().max(dim=0).values
+                
+                alpha = getattr(self, "dsq_alpha", 0.5)
+                S = (act_max + self.eps) ** alpha / ((weight_max + self.eps) ** (1.0 - alpha))
+                S = S / (S.mean() + self.eps)
+                
+                S_x = S.view(*([1] * (x_norm.dim() - 1)), -1)
+                S_w = S.view(1, -1)
+                
+                x_proj = x_norm / S_x
+                w_latent = self.weight * S_w
+            else:
+                x_proj = x_norm
+                w_latent = self.weight
+
             # Quantize latent weights
-            w_quant, gamma = self.quantize_weights()
+            abs_weight = w_latent.abs()
+            if self.scaling_mode == "median":
+                gamma = abs_weight.median()
+            elif self.scaling_mode == "row-mean":
+                gamma = abs_weight.mean(dim=1, keepdim=True)
+            elif self.scaling_mode == "row-median":
+                gamma = abs_weight.median(dim=1, keepdim=True).values
+            else:
+                gamma = abs_weight.mean()
 
-            # Scale quantized weight back to model scale
+            w_scaled = w_latent / (gamma + self.eps)
+            w_quant = torch.round(w_scaled).clamp(-1.0, 1.0)
             w_target = w_quant * gamma
+            w_q = w_latent + self.lambda_t * (w_target - w_latent).detach()
 
-            # Straight-Through Estimator blended with continuous weight via lambda_t
-            # W_q = W + lambda_t * (W_target - W).detach()
-            w_q = self.weight + self.lambda_t * (w_target - self.weight).detach()
-
-        # Linear projection
-        out = F.linear(x_norm, w_q, self.bias)
+        out = F.linear(x_proj, w_q, self.bias)
         return out
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:

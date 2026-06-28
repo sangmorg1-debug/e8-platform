@@ -1,3 +1,6 @@
+import json
+
+import pytest
 import torch
 import torch.nn as nn
 
@@ -167,3 +170,112 @@ def test_freeze_non_adapter_parameters_leaves_only_low_rank_weights_trainable():
         param.requires_grad == any(param is adapter_param for adapter_param in adapter_params)
         for param in model.parameters()
     )
+
+
+def test_swap_linear_to_bitlinear_with_rmsnorm():
+    model = TinyQwenForCausalLM(hidden_size=8, num_layers=1)
+    swap_linear_to_bitlinear(model, apply_rmsnorm=True)
+    bitlinears = [m for m in model.modules() if isinstance(m, BitLinear)]
+    assert len(bitlinears) > 0
+    assert all(m.apply_rmsnorm for m in bitlinears)
+
+
+def test_add_low_rank_adapters_with_dora():
+    model = TinyQwenForCausalLM(hidden_size=8, num_layers=1)
+    swap_linear_to_bitlinear(model, target_modules={"q_proj"}, apply_rmsnorm=False)
+    add_low_rank_adapters(model, target_modules={"q_proj"}, rank=2, alpha=4.0, use_dora=True)
+    adapters = [m for m in model.modules() if isinstance(m, LowRankAdapter)]
+    assert len(adapters) == 1
+    assert adapters[0].use_dora is True
+    assert adapters[0].dora_m is not None
+
+
+def test_bitlinear_dsq_preserves_lambda_zero_equivalence():
+    torch.manual_seed(0)
+    plain = BitLinear(4, 3, bias=True, apply_rmsnorm=False, use_dsq=False)
+    dsq = BitLinear(4, 3, bias=True, apply_rmsnorm=False, use_dsq=True, dsq_alpha=0.35)
+    with torch.no_grad():
+        dsq.weight.copy_(plain.weight)
+        dsq.bias.copy_(plain.bias)
+        plain.lambda_t.fill_(0.0)
+        dsq.lambda_t.fill_(0.0)
+
+    noncontiguous = torch.randn(2, 4, 5).transpose(1, 2)
+    for x in (torch.randn(5, 4), torch.randn(2, 5, 4), noncontiguous):
+        torch.testing.assert_close(dsq(x), plain(x), atol=1e-6, rtol=1e-6)
+
+
+def test_swap_linear_to_bitlinear_applies_dsq_only_to_down_proj():
+    model = TinyQwenForCausalLM(hidden_size=8, num_layers=1)
+
+    swapped = swap_linear_to_bitlinear(
+        model,
+        target_modules={"q_proj", "up_proj", "down_proj"},
+        apply_rmsnorm=False,
+        use_dsq=True,
+    )
+
+    assert swapped == 3
+    assert model.model.layers[0].self_attn.q_proj.use_dsq is False
+    assert model.model.layers[0].mlp.up_proj.use_dsq is False
+    assert model.model.layers[0].mlp.down_proj.use_dsq is True
+
+
+def test_apply_dac_corrections(tmp_path):
+    from neuro_symbolic import apply_dac_corrections, DACCorrectedRMSNorm
+    model = TinyQwenForCausalLM(hidden_size=8, num_layers=2)
+    
+    # Create a dummy calibration report
+    report = {
+        "format": "dac_activation_shift_v1",
+        "layers": {
+            "0": [0.1] * 8,
+            "1": [-0.2] * 8
+        }
+    }
+    report_file = tmp_path / "report.json"
+    with open(report_file, "w", encoding="utf-8") as f:
+        json.dump(report, f)
+        
+    applied = apply_dac_corrections(model, report_file)
+    assert applied == 2
+    assert isinstance(model.model.layers[0].post_attention_layernorm, DACCorrectedRMSNorm)
+    assert isinstance(model.model.layers[1].post_attention_layernorm, DACCorrectedRMSNorm)
+    
+    torch.testing.assert_close(
+        model.model.layers[0].post_attention_layernorm.bias_correction,
+        torch.tensor([0.1] * 8)
+    )
+    torch.testing.assert_close(
+        model.model.layers[1].post_attention_layernorm.bias_correction,
+        torch.tensor([-0.2] * 8)
+    )
+
+
+def test_apply_dac_corrections_rejects_bad_format(tmp_path):
+    from neuro_symbolic import apply_dac_corrections
+
+    model = TinyQwenForCausalLM(hidden_size=8, num_layers=1)
+    report_file = tmp_path / "bad.json"
+    report_file.write_text(json.dumps({"format": "wrong", "layers": {}}), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Invalid shift report format"):
+        apply_dac_corrections(model, report_file)
+
+
+def test_apply_dac_corrections_rejects_shape_mismatch_without_wrapping(tmp_path):
+    from neuro_symbolic import apply_dac_corrections, DACCorrectedRMSNorm
+
+    model = TinyQwenForCausalLM(hidden_size=8, num_layers=1)
+    original_norm = model.model.layers[0].post_attention_layernorm
+    report_file = tmp_path / "bad_shape.json"
+    report_file.write_text(
+        json.dumps({"format": "dac_activation_shift_v1", "layers": {"0": [0.1] * 7}}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="DAC shift shape mismatch"):
+        apply_dac_corrections(model, report_file)
+
+    assert model.model.layers[0].post_attention_layernorm is original_norm
+    assert not isinstance(model.model.layers[0].post_attention_layernorm, DACCorrectedRMSNorm)

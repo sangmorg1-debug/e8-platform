@@ -352,7 +352,13 @@ def run_adapter_smoke(args) -> dict[str, object]:
         exclude_start_layers=args.exclude_start_layers,
         exclude_end_layers=args.exclude_end_layers,
         apply_rmsnorm=args.apply_rmsnorm,
+        use_dsq=args.use_dsq,
+        dsq_alpha=args.dsq_alpha,
     )
+    if getattr(args, "dac_report", None):
+        from neuro_symbolic.qwen_surgery import apply_dac_corrections
+        applied_dac = apply_dac_corrections(model, args.dac_report)
+        print(f"Applied DAC bias corrections from {args.dac_report} to {applied_dac} layers.")
     set_bitlinear_lambda(model, 0.0)
     reference = evaluate_text_loss(model, eval_batches)
     set_bitlinear_lambda(model, 1.0)
@@ -434,7 +440,12 @@ def run_adapter_smoke(args) -> dict[str, object]:
             exclude_start_layers=args.exclude_start_layers,
             exclude_end_layers=args.exclude_end_layers,
             apply_rmsnorm=args.apply_rmsnorm,
+            use_dsq=args.use_dsq,
+            dsq_alpha=args.dsq_alpha,
         )
+        if getattr(args, "dac_report", None):
+            from neuro_symbolic.qwen_surgery import apply_dac_corrections
+            apply_dac_corrections(fresh_model, args.dac_report)
         set_bitlinear_lambda(fresh_model, 1.0)
         add_low_rank_adapters(
             fresh_model,
@@ -567,6 +578,22 @@ def build_parser() -> argparse.ArgumentParser:
         "--use-hgf",
         action="store_true",
         help="If set, use Hybrid Gated Flow (HGF) learnable gates for adapter routing.",
+    )
+    parser.add_argument(
+        "--use-dsq",
+        action="store_true",
+        help="If set, apply Dual-Scale Quantization (DSQ) preconditioning to MLP down-projections.",
+    )
+    parser.add_argument(
+        "--dsq-alpha",
+        type=float,
+        default=0.5,
+        help="Migration parameter alpha for DSQ per-channel scaling.",
+    )
+    parser.add_argument(
+        "--dac-report",
+        default=None,
+        help="Path to activation_shift_report.json for Deviation-Aware Correction (DAC) bias offset.",
     )
     return parser
 

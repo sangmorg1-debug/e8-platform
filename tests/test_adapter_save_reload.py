@@ -296,6 +296,21 @@ def test_dora_save_load_roundtrip():
             assert torch.allclose(ma.dora_m, fa.dora_m)
 
 
+def test_load_dora_state_rejects_plain_lora_model_without_mutation():
+    model = _make_dora_adapter_model(rank=2)
+    fresh = _make_adapter_model(rank=2)
+    fresh_adapters = [m for m in fresh.modules() if isinstance(m, LowRankAdapter)]
+    assert all(module.use_dora is False and module.dora_m is None for module in fresh_adapters)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "dora_adapters.pt"
+        save_adapter_state(model, path)
+        with pytest.raises(ValueError, match="DoRA configuration mismatch"):
+            load_adapter_state(fresh, path)
+
+    assert all(module.use_dora is False and module.dora_m is None for module in fresh_adapters)
+
+
 def _make_hgf_adapter_model(d: int = 8, layers: int = 2, rank: int = 2) -> nn.Module:
     model = _TinyModel(d=d, layers=layers)
     swap_linear_to_bitlinear(model, target_modules={"q_proj", "v_proj", "o_proj"}, apply_rmsnorm=False)
@@ -333,4 +348,18 @@ def test_hgf_save_load_roundtrip():
             assert torch.allclose(ma.dora_m, fa.dora_m)
             assert torch.allclose(ma.hgf_gate, fa.hgf_gate)
 
+
+def test_load_hgf_state_rejects_dora_only_model_without_mutation():
+    model = _make_hgf_adapter_model(rank=2)
+    fresh = _make_dora_adapter_model(rank=2)
+    fresh_adapters = [m for m in fresh.modules() if isinstance(m, LowRankAdapter)]
+    assert all(module.use_hgf is False and module.hgf_gate is None for module in fresh_adapters)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "hgf_adapters.pt"
+        save_adapter_state(model, path)
+        with pytest.raises(ValueError, match="HGF configuration mismatch"):
+            load_adapter_state(fresh, path)
+
+    assert all(module.use_hgf is False and module.hgf_gate is None for module in fresh_adapters)
 

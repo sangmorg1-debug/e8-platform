@@ -141,6 +141,8 @@ def swap_linear_to_bitlinear(
     scaling_mode: str = "mean",
     exclude_start_layers: int = 0,
     exclude_end_layers: int = 0,
+    use_dsq: bool = False,
+    dsq_alpha: float = 0.5,
 ) -> int:
     """Replace selected HuggingFace-style ``nn.Linear`` children with ``BitLinear``.
 
@@ -177,6 +179,8 @@ def swap_linear_to_bitlinear(
                 use_checkpoint=use_checkpoint,
                 apply_rmsnorm=apply_rmsnorm,
                 scaling_mode=scaling_mode,
+                use_dsq=use_dsq and (child_name == "down_proj"),
+                dsq_alpha=dsq_alpha,
             ).to(device=child.weight.device, dtype=child.weight.dtype)
 
             with torch.no_grad():
@@ -381,41 +385,41 @@ def load_adapter_state(
                     f"saved {tuple(saved_weight.shape)}, model {tuple(target_weight.shape)}."
                 )
         
-        saved_use_dora = entry.get("use_dora", False)
+        saved_use_dora = bool(entry.get("use_dora", False))
+        if saved_use_dora != bool(module.use_dora):
+            raise ValueError(
+                f"Adapter {model_name!r}: DoRA configuration mismatch: "
+                f"saved {saved_use_dora}, model {bool(module.use_dora)}."
+            )
         if saved_use_dora:
             saved_dora_m = entry.get("dora_m")
-            if saved_dora_m is not None:
-                if not hasattr(module, "dora_m") or module.dora_m is None:
-                    module.register_parameter("dora_m", nn.Parameter(saved_dora_m.clone().to(device=module.lora_a.weight.device, dtype=module.lora_a.weight.dtype)))
-                else:
-                    if tuple(saved_dora_m.shape) != tuple(module.dora_m.shape):
-                        raise ValueError(
-                            f"Adapter {model_name!r}: dora_m shape mismatch: "
-                            f"saved {tuple(saved_dora_m.shape)}, model {tuple(module.dora_m.shape)}."
-                        )
-            else:
-                raise ValueError(f"Adapter {model_name!r} expects dora_m but it is not in the saved state.")
-        else:
-            if hasattr(module, "dora_m") and module.dora_m is not None:
-                raise ValueError(f"Adapter {model_name!r} has DoRA enabled but saved state does not.")
+            if not torch.is_tensor(saved_dora_m):
+                raise ValueError(f"Adapter {model_name!r}: saved dora_m is not a tensor.")
+            if module.dora_m is None:
+                raise ValueError(f"Adapter {model_name!r}: model is missing dora_m.")
+            if tuple(saved_dora_m.shape) != tuple(module.dora_m.shape):
+                raise ValueError(
+                    f"Adapter {model_name!r}: dora_m shape mismatch: "
+                    f"saved {tuple(saved_dora_m.shape)}, model {tuple(module.dora_m.shape)}."
+                )
 
-        saved_use_hgf = entry.get("use_hgf", False)
+        saved_use_hgf = bool(entry.get("use_hgf", False))
+        if saved_use_hgf != bool(module.use_hgf):
+            raise ValueError(
+                f"Adapter {model_name!r}: HGF configuration mismatch: "
+                f"saved {saved_use_hgf}, model {bool(module.use_hgf)}."
+            )
         if saved_use_hgf:
             saved_hgf_gate = entry.get("hgf_gate")
-            if saved_hgf_gate is not None:
-                if not hasattr(module, "hgf_gate") or module.hgf_gate is None:
-                    module.register_parameter("hgf_gate", nn.Parameter(saved_hgf_gate.clone().to(device=module.lora_a.weight.device, dtype=module.lora_a.weight.dtype)))
-                else:
-                    if tuple(saved_hgf_gate.shape) != tuple(module.hgf_gate.shape):
-                        raise ValueError(
-                            f"Adapter {model_name!r}: hgf_gate shape mismatch: "
-                            f"saved {tuple(saved_hgf_gate.shape)}, model {tuple(module.hgf_gate.shape)}."
-                        )
-            else:
-                raise ValueError(f"Adapter {model_name!r} expects hgf_gate but it is not in the saved state.")
-        else:
-            if hasattr(module, "hgf_gate") and module.hgf_gate is not None:
-                raise ValueError(f"Adapter {model_name!r} has HGF enabled but saved state does not.")
+            if not torch.is_tensor(saved_hgf_gate):
+                raise ValueError(f"Adapter {model_name!r}: saved hgf_gate is not a tensor.")
+            if module.hgf_gate is None:
+                raise ValueError(f"Adapter {model_name!r}: model is missing hgf_gate.")
+            if tuple(saved_hgf_gate.shape) != tuple(module.hgf_gate.shape):
+                raise ValueError(
+                    f"Adapter {model_name!r}: hgf_gate shape mismatch: "
+                    f"saved {tuple(saved_hgf_gate.shape)}, model {tuple(module.hgf_gate.shape)}."
+                )
 
     with torch.no_grad():
         for (model_name, module), entry in zip(model_adapters, saved):
@@ -434,3 +438,80 @@ def load_adapter_state(
                     entry["hgf_gate"].to(device=module.hgf_gate.device, dtype=module.hgf_gate.dtype)
                 )
     return {"adapter_count": len(model_adapters), "path": str(path)}
+
+
+class DACCorrectedRMSNorm(nn.Module):
+    """Wraps an RMSNorm layer to apply a deviation-aware bias correction vector."""
+    def __init__(self, original_norm: nn.Module) -> None:
+        super().__init__()
+        self.original_norm = original_norm
+        self.bias_correction = nn.Parameter(
+            torch.zeros(original_norm.weight.shape[0], device=original_norm.weight.device, dtype=original_norm.weight.dtype),
+            requires_grad=False
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.original_norm(x - self.bias_correction)
+
+
+def apply_dac_corrections(model: nn.Module, report_path: Union[str, Path]) -> int:
+    """Applies systematic mean-shift bias corrections to post_attention_layernorms."""
+    import json
+    with open(report_path, "r", encoding="utf-8") as f:
+        report = json.load(f)
+    
+    if report.get("format") != "dac_activation_shift_v1":
+        raise ValueError("Invalid shift report format.")
+
+    # Find the decoder layers
+    if hasattr(model, "model") and hasattr(model.model, "layers"):
+        layers = model.model.layers
+    elif hasattr(model, "layers"):
+        layers = model.layers
+    else:
+        raise ValueError("Could not find decoder layers.")
+
+    layer_shifts = report.get("layers")
+    if not isinstance(layer_shifts, dict):
+        raise ValueError("DAC shift report must contain a 'layers' object.")
+
+    validated: list[tuple[int, torch.Tensor]] = []
+    for idx_str, shift_list in layer_shifts.items():
+        idx = int(idx_str)
+        if idx < 0 or idx >= len(layers):
+            continue
+
+        layer = layers[idx]
+        if not hasattr(layer, "post_attention_layernorm"):
+            raise ValueError(f"Layer {idx} does not expose post_attention_layernorm.")
+        norm = layer.post_attention_layernorm
+        reference_norm = norm.original_norm if isinstance(norm, DACCorrectedRMSNorm) else norm
+        if not hasattr(reference_norm, "weight"):
+            raise ValueError(f"Layer {idx} post_attention_layernorm has no weight tensor.")
+
+        shift_tensor = torch.as_tensor(shift_list)
+        expected_shape = tuple(reference_norm.weight.shape)
+        if tuple(shift_tensor.shape) != expected_shape:
+            raise ValueError(
+                f"Layer {idx} DAC shift shape mismatch: "
+                f"saved {tuple(shift_tensor.shape)}, model {expected_shape}."
+            )
+        validated.append((idx, shift_tensor))
+
+    applied = 0
+    for idx, shift_tensor in validated:
+        layer = layers[idx]
+        original_norm = layer.post_attention_layernorm
+        
+        if not isinstance(original_norm, DACCorrectedRMSNorm):
+            wrapped_norm = DACCorrectedRMSNorm(original_norm)
+            layer.post_attention_layernorm = wrapped_norm
+        else:
+            wrapped_norm = original_norm
+            
+        shift_tensor = shift_tensor.to(device=wrapped_norm.bias_correction.device, dtype=wrapped_norm.bias_correction.dtype)
+        with torch.no_grad():
+            wrapped_norm.bias_correction.copy_(shift_tensor)
+        applied += 1
+        
+    return applied
