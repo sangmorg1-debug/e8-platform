@@ -40,18 +40,18 @@ We successfully trained a custom 70M parameter ternary model from scratch on the
 *   **Outcome**: The model produces grammatically coherent, multi-character narratives with complete story arcs using greedy or temperature-based decoding.
 
 ### 2. Pretrained Surgery & Adaptation (Qwen3-0.6B)
-We compared several QAT and quantization baselines on our custom QA-SFT `v4` evaluation corpus (28 held-out generation prompts, 411 training prompts):
+We compared several QAT and quantization baselines on our custom QA-SFT `v4` evaluation corpus (618 total rows; 510 train, 60 validation, 48 test; 28 held-out generation prompts):
 
 | Configuration | Excluded Layers | Test Generation F1 | Eval Loss | Peak VRAM (MB) | Recommended |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **Full precision (bfloat16)** | — | **0.2598** | 5.8155 | 1273.15 | Reference |
 | **bitsandbytes 8-bit** | — | 0.2442 | 5.8205 | 1847.28 | No |
 | **Boundary NF4 4-bit** | First 2 / Last 2 | **0.2253** | **5.8490** | **1258.42** | **Yes (Best Quality/VRAM)** |
-| **Ternary Adapter (112-step)** | First 2 / Last 2 | 0.1133 | 6.4726 | 1688.96 | Mechanically sound |
+| **Ternary Adapter (112-step)** | First 2 / Last 2 | 0.1680 | 6.4486 | 2492.63 | Mechanically sound |
 | **Packed Ternary Projection** | First 2 / Last 2 | 0.0586 | 7.5093 | 2370.07 | Experimental |
 
 *   **Boundary Isolation**: Leaving the first 2 and last 2 decoder layers in full precision (layers 0, 1, 26, 27) dramatically boosts quantized model quality. Our **Boundary NF4 4-bit** baseline recovers **94.4%** of the full BF16 model's generation quality while remaining extremely memory-efficient (`1258 MB`).
-*   **Ternary QAT**: While block-cycling and LCSB training are fully validated mechanically, ternary adapters trail NF4 on quality and require additional VRAM (`1688 MB`) in the training harness to hold continuous shadow weights.
+*   **Ternary QAT**: While block-cycling, LCSB training, and adapter save/reload are validated mechanically, ternary adapters still trail NF4 on held-out generation quality and require additional VRAM (`2493 MB`) in the current training harness.
 
 ---
 
@@ -111,4 +111,4 @@ python examples/qwen_baseline_compare.py --corpus-jsonl benchmarks/qwen_eval_cor
 
 ## License
 
-This project is licensed under the Apache 2.0 License - see `LICENSE` (or setup config) for details. For the full roadmap and development history, refer to `ROADMAP.md`.
+No license file is currently included. Add a real `LICENSE` file before treating this repository as public open-source release ready. For the full roadmap and development history, refer to `ROADMAP.md`.
