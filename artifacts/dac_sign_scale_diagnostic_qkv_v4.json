@@ -1,0 +1,153 @@
+{
+  "format": "dac_sign_scale_diagnostic_v1",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "corpus_jsonl": "benchmarks\\qwen_eval_corpus_v4.jsonl",
+  "eval_split": "validation",
+  "seq_len": 64,
+  "eval_batches": 8,
+  "target_family": "qkv",
+  "target_modules": [
+    "k_proj",
+    "q_proj",
+    "v_proj"
+  ],
+  "exclude_start_layers": 2,
+  "exclude_end_layers": 2,
+  "scaling_mode": "mean",
+  "dac_report": "artifacts/activation_shift_report.json",
+  "rows": [
+    {
+      "scale": 0.0,
+      "swapped_modules": 72,
+      "applied_dac_layers": 0,
+      "lambda0": {
+        "loss": 5.815496802330017,
+        "perplexity": 335.4580383300781,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda1": {
+        "loss": 7.264426648616791,
+        "perplexity": 1428.56640625,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda0_delta_vs_scale0": 0.0,
+      "lambda1_delta_vs_scale0": 0.0
+    },
+    {
+      "scale": 0.1,
+      "swapped_modules": 72,
+      "applied_dac_layers": 28,
+      "lambda0": {
+        "loss": 5.871676027774811,
+        "perplexity": 354.84320068359375,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda1": {
+        "loss": 7.4446901679039,
+        "perplexity": 1710.7552490234375,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda0_delta_vs_scale0": 0.0561792254447937,
+      "lambda1_delta_vs_scale0": 0.18026351928710938
+    },
+    {
+      "scale": -0.1,
+      "swapped_modules": 72,
+      "applied_dac_layers": 28,
+      "lambda0": {
+        "loss": 5.9266679883003235,
+        "perplexity": 374.9033203125,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda1": {
+        "loss": 8.292944550514221,
+        "perplexity": 3995.58349609375,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda0_delta_vs_scale0": 0.1111711859703064,
+      "lambda1_delta_vs_scale0": 1.0285179018974304
+    },
+    {
+      "scale": 0.25,
+      "swapped_modules": 72,
+      "applied_dac_layers": 28,
+      "lambda0": {
+        "loss": 6.709300637245178,
+        "perplexity": 819.9968872070312,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda1": {
+        "loss": 8.625746428966522,
+        "perplexity": 5573.32275390625,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda0_delta_vs_scale0": 0.8938038349151611,
+      "lambda1_delta_vs_scale0": 1.3613197803497314
+    },
+    {
+      "scale": -0.25,
+      "swapped_modules": 72,
+      "applied_dac_layers": 28,
+      "lambda0": {
+        "loss": 6.6585533618927,
+        "perplexity": 779.42236328125,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda1": {
+        "loss": 10.553741097450256,
+        "perplexity": 38320.546875,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda0_delta_vs_scale0": 0.8430565595626831,
+      "lambda1_delta_vs_scale0": 3.2893144488334656
+    },
+    {
+      "scale": 1.0,
+      "swapped_modules": 72,
+      "applied_dac_layers": 28,
+      "lambda0": {
+        "loss": 12.384532451629639,
+        "perplexity": 239075.078125,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda1": {
+        "loss": 12.387309670448303,
+        "perplexity": 239739.9375,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda0_delta_vs_scale0": 6.569035649299622,
+      "lambda1_delta_vs_scale0": 5.1228830218315125
+    },
+    {
+      "scale": -1.0,
+      "swapped_modules": 72,
+      "applied_dac_layers": 28,
+      "lambda0": {
+        "loss": 16.527342438697815,
+        "perplexity": 15056824.0,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda1": {
+        "loss": 18.006284475326538,
+        "perplexity": 66073924.0,
+        "batches": 8,
+        "tokens": 512
+      },
+      "lambda0_delta_vs_scale0": 10.711845636367798,
+      "lambda1_delta_vs_scale0": 10.741857826709747
+    }
+  ]
+}

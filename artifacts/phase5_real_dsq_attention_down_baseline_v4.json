@@ -1,0 +1,1482 @@
+{
+  "mode": "qwen-adapter-smoke",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "target_family": "attention_down",
+  "target_modules": [
+    "down_proj",
+    "k_proj",
+    "o_proj",
+    "q_proj",
+    "v_proj"
+  ],
+  "scaling_mode": "mean",
+  "train_objective": "mixed-lm-qa-sft",
+  "mixed_qa_ratio": 0.67,
+  "adapter_rank": 8,
+  "adapter_alpha": 16.0,
+  "adapter_lr": 5e-05,
+  "swapped_modules": 120,
+  "added_adapters": 120,
+  "trainable_adapter_tensors": 240,
+  "trainable_adapter_parameters": 2752512,
+  "reference_lambda0": {
+    "loss": 5.815496802330017,
+    "perplexity": 335.4580383300781,
+    "batches": 8,
+    "tokens": 512
+  },
+  "zero_shot_lambda1": {
+    "loss": 13.271169662475586,
+    "perplexity": 580224.0625,
+    "batches": 8,
+    "tokens": 512
+  },
+  "source_adapter_lambda1": {
+    "loss": 10.196793913841248,
+    "perplexity": 26817.060546875,
+    "batches": 8,
+    "tokens": 512
+  },
+  "source_generation_quality": {
+    "count": 28,
+    "exact_substring_rate": 0.0,
+    "avg_token_overlap_f1": 0.02669851298840376,
+    "avg_expected_token_recall": 0.021011753983890206,
+    "avg_repetition_2gram_rate": 0.12747765772975855,
+    "avg_repetition_3gram_rate": 0.09401255160183732,
+    "avg_semantic_similarity": 0.09136875233213816,
+    "records": [
+      {
+        "id": "qa-0004-validation",
+        "category": "validation",
+        "prompt": "Why should longer Project N training use held-out validation?",
+        "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+        "generated": "( ( ( ( ( ( ( ( ( ( ( ( ( ( \" ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( (",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 0,
+          "expected_tokens": 18,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": -0.029884934425354004
+        }
+      },
+      {
+        "id": "qa-0009-architecture",
+        "category": "architecture",
+        "prompt": "Why did Project N stop trying full ternary everything for now?",
+        "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+        "generated": "88888888888888888800000700000000",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 17,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.09498368203639984
+        }
+      },
+      {
+        "id": "qa-0014-kernels",
+        "category": "kernels",
+        "prompt": "What packed inference bug was fixed during the hybrid proof?",
+        "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+        "generated": "of. circuit. circuit.44444444444444444444444444",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 4,
+          "expected_tokens": 19,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.04885159060359001
+        }
+      },
+      {
+        "id": "qa-0019-objective",
+        "category": "objective",
+        "prompt": "What does answer-only QA-SFT mask out?",
+        "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+        "generated": "no no no \u03b3 no not not no no no ne not ne ne ne ne ne ne ne ne ne ne ne ne ne ne ne ne ne\u011f a\u011f",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 29,
+          "expected_tokens": 19,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.6785714285714286,
+          "repetition_3gram_rate": 0.5925925925925926,
+          "semantic_similarity": 0.18447911739349365
+        }
+      },
+      {
+        "id": "qa-0024-objective",
+        "category": "objective",
+        "prompt": "What held-out metric is the current optimization target?",
+        "expected": "The current target is held-out generation quality, measured with exact substring, token-overlap F1, and expected-token recall.",
+        "generated": "and it with and and with: with: or: with::::::::::: from::::::::",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.13793103448275862,
+          "expected_token_recall": 0.10526315789473684,
+          "generated_tokens": 10,
+          "expected_tokens": 19,
+          "overlap_tokens": 2,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.09056678414344788
+        }
+      },
+      {
+        "id": "qa-0029-data",
+        "category": "data",
+        "prompt": "What kind of corpus is qwen_eval_corpus_v1?",
+        "expected": "It is a deterministic local engineering corpus built from Project N documents and curated prompt-answer rows.",
+        "generated": "or/ropolbe or of and or with, and, or/04/0, and/0/0, and/0/0, and",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.05714285714285714,
+          "expected_token_recall": 0.058823529411764705,
+          "generated_tokens": 18,
+          "expected_tokens": 17,
+          "overlap_tokens": 1,
+          "repetition_2gram_rate": 0.2941176470588235,
+          "repetition_3gram_rate": 0.1875,
+          "semantic_similarity": 0.15487633645534515
+        }
+      },
+      {
+        "id": "qa-0034-generation",
+        "category": "generation",
+        "prompt": "What does token-overlap F1 measure?",
+        "expected": "Token-overlap F1 balances generated-token precision and expected-token recall using lexical token overlap.",
+        "generated": "33333322222222222222222222222222",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 15,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.18160393834114075
+        }
+      },
+      {
+        "id": "qa-0039-distillation",
+        "category": "distillation",
+        "prompt": "Why did Project N prefer cached lambda-zero distillation for the hybrid baseline?",
+        "expected": "Cached lambda-zero distillation was faster, stable, and recovered the attention_gate hybrid better than the earlier broad target attempts.",
+        "generated": "or?\n\n\na ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( (",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 2,
+          "expected_tokens": 19,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.09845020622015
+        }
+      },
+      {
+        "id": "qa-0044-architecture",
+        "category": "architecture",
+        "prompt": "Why leave up_proj and down_proj full precision for now?",
+        "expected": "Prior ablations showed MLP compression was the hardest part, and leaving up_proj and down_proj full precision preserved more quality.",
+        "generated": "was?................................................:...:... of: it: (=...:...:",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.08333333333333333,
+          "expected_token_recall": 0.047619047619047616,
+          "generated_tokens": 3,
+          "expected_tokens": 19,
+          "overlap_tokens": 1,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.14018115401268005
+        }
+      },
+      {
+        "id": "qa-0049-packing",
+        "category": "packing",
+        "prompt": "What does a small pack/reload loss delta mean?",
+        "expected": "A small pack/reload loss delta means serialization and packed inference are not introducing a major extra regression.",
+        "generated": "by with,?\n `actr `bact=44/4/4,4,4,4,=ex=,==,=",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 11,
+          "expected_tokens": 18,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.30000000000000004,
+          "repetition_3gram_rate": 0.2222222222222222,
+          "semantic_similarity": -0.052204255014657974
+        }
+      },
+      {
+        "id": "qa-0054-vram",
+        "category": "vram",
+        "prompt": "What does optimizer_state_entries report?",
+        "expected": "optimizer_state_entries reports how many parameter states the block-cycling optimizer is currently holding.",
+        "generated": "?\nify?21122222222292222222222222222",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 2,
+          "expected_tokens": 13,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.10820382833480835
+        }
+      },
+      {
+        "id": "qa-0059-release",
+        "category": "release",
+        "prompt": "What has Project N already proven mechanically?",
+        "expected": "Project N has mechanically proven Qwen layer surgery, hybrid BitLinear recovery, block-cycling VRAM control, and packed reload checks under the 6GB target.",
+        "generated": "bebebebebebebe4388844444444444444444444",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 23,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": -0.03204507380723953
+        }
+      },
+      {
+        "id": "nat-0008-math",
+        "category": "math",
+        "prompt": "What is the square root of 144?",
+        "expected": "The square root of 144 is 12.",
+        "generated": "16666666666666666666666666666666",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 7,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.3554486632347107
+        }
+      },
+      {
+        "id": "nat-0009-math",
+        "category": "math",
+        "prompt": "How many degrees are in a right angle?",
+        "expected": "A right angle has 90 degrees.",
+        "generated": "of of was it was it was was ne of of of of of of of of of was444.44.2.2**2:",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 23,
+          "expected_tokens": 6,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.5,
+          "repetition_3gram_rate": 0.33333333333333337,
+          "semantic_similarity": 0.06777363270521164
+        }
+      },
+      {
+        "id": "nat-0010-math",
+        "category": "math",
+        "prompt": "What is the value of pi to two decimal places?",
+        "expected": "Pi is approximately 3.14.",
+        "generated": "to to to of of to to that to to to to to to:44 that to4:40000000044",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 18,
+          "expected_tokens": 5,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.4117647058823529,
+          "repetition_3gram_rate": 0.25,
+          "semantic_similarity": 0.1188642680644989
+        }
+      },
+      {
+        "id": "nat-0011-math",
+        "category": "math",
+        "prompt": "What is 15 percent of 200?",
+        "expected": "15 percent of 200 is 30.",
+        "generated": "66888887776666666666666060666666",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 6,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.15600214898586273
+        }
+      },
+      {
+        "id": "nat-0012-math",
+        "category": "math",
+        "prompt": "What is the formula for the area of a circle?",
+        "expected": "The area of a circle is pi times the radius squared.",
+        "generated": "of of of of of of of of of of8888888888888888866666",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.09523809523809525,
+          "expected_token_recall": 0.09090909090909091,
+          "generated_tokens": 10,
+          "expected_tokens": 11,
+          "overlap_tokens": 1,
+          "repetition_2gram_rate": 0.7777777777777778,
+          "repetition_3gram_rate": 0.75,
+          "semantic_similarity": 0.18943214416503906
+        }
+      },
+      {
+        "id": "nat-0013-geography",
+        "category": "geography",
+        "prompt": "What is the capital of France?",
+        "expected": "The capital of France is Paris.",
+        "generated": "11111188888818888988080000000000",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 6,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.03548423945903778
+        }
+      },
+      {
+        "id": "nat-0014-geography",
+        "category": "geography",
+        "prompt": "What is the largest ocean on Earth?",
+        "expected": "The Pacific Ocean is the largest ocean on Earth.",
+        "generated": "66666666666011111111121212212222",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 9,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.14634741842746735
+        }
+      },
+      {
+        "id": "nat-0015-geography",
+        "category": "geography",
+        "prompt": "What is the longest river in the world?",
+        "expected": "The Nile River in Africa is generally considered the longest river in the world.",
+        "generated": "16600000000000000000000000000000",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 14,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": -0.040114808827638626
+        }
+      },
+      {
+        "id": "nat-0016-geography",
+        "category": "geography",
+        "prompt": "On which continent is Brazil located?",
+        "expected": "Brazil is located in South America.",
+        "generated": "84482888222828888888888888888888",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 6,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.08924543112516403
+        }
+      },
+      {
+        "id": "nat-0017-geography",
+        "category": "geography",
+        "prompt": "What is the capital of Japan?",
+        "expected": "The capital of Japan is Tokyo.",
+        "generated": "ob1100000999999999990099999999999",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 6,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.0983152762055397
+        }
+      },
+      {
+        "id": "nat-0018-geography",
+        "category": "geography",
+        "prompt": "What mountain range separates Europe from Asia?",
+        "expected": "The Ural Mountains traditionally mark the boundary separating Europe from Asia.",
+        "generated": "iscesisagomomoreagoreagoreagoreagagomagoreagagagag**ag****************",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 2,
+          "expected_tokens": 11,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.06240813061594963
+        }
+      },
+      {
+        "id": "nat-0019-history",
+        "category": "history",
+        "prompt": "In what year did the First World War end?",
+        "expected": "The First World War ended in 1918.",
+        "generated": "or, the, ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( (77",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.2,
+          "expected_token_recall": 0.14285714285714285,
+          "generated_tokens": 3,
+          "expected_tokens": 7,
+          "overlap_tokens": 1,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": -0.0012271497398614883
+        }
+      },
+      {
+        "id": "nat-0020-history",
+        "category": "history",
+        "prompt": "Who was the first person to walk on the Moon?",
+        "expected": "Neil Armstrong was the first person to walk on the Moon, in July 1969.",
+        "generated": "ocrinericalibilityricalricalricalricalricalricalricalricalineineabolicricalinalinal genericinalth from from the from cart was was...............",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.17391304347826086,
+          "expected_token_recall": 0.14285714285714285,
+          "generated_tokens": 9,
+          "expected_tokens": 14,
+          "overlap_tokens": 2,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.02590128779411316
+        }
+      },
+      {
+        "id": "nat-0021-history",
+        "category": "history",
+        "prompt": "What empire built the Colosseum in Rome?",
+        "expected": "The Roman Empire built the Colosseum, completing it around 80 AD.",
+        "generated": "09992299999999999999999999999998",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 1,
+          "expected_tokens": 11,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.0,
+          "repetition_3gram_rate": 0.0,
+          "semantic_similarity": 0.06397136300802231
+        }
+      },
+      {
+        "id": "nat-0022-history",
+        "category": "history",
+        "prompt": "Which country launched the first artificial satellite?",
+        "expected": "The Soviet Union launched Sputnik 1, the first artificial satellite, in 1957.",
+        "generated": "DirectibilKKUBUBUBK are are was of of of of ofq666664666666630",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 9,
+          "expected_tokens": 12,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.25,
+          "repetition_3gram_rate": 0.1428571428571429,
+          "semantic_similarity": 0.16692262887954712
+        }
+      },
+      {
+        "id": "nat-0023-language",
+        "category": "language",
+        "prompt": "What is the opposite of the word 'ancient'?",
+        "expected": "The opposite of ancient is modern or new.",
+        "generated": "484.8.8.4.4.4.1.1.1.4.1.1.4.9.9.",
+        "score": {
+          "exact_substring": false,
+          "token_overlap_f1": 0.0,
+          "expected_token_recall": 0.0,
+          "generated_tokens": 15,
+          "expected_tokens": 8,
+          "overlap_tokens": 0,
+          "repetition_2gram_rate": 0.3571428571428571,
+          "repetition_3gram_rate": 0.15384615384615385,
+          "semantic_similarity": 0.03548801690340042
+        }
+      }
+    ]
+  },
+  "quality": {
+    "zero_shot_loss_delta": 7.455672860145569,
+    "trained_loss_delta": 4.3812971115112305,
+    "zero_shot_regressed_vs_reference": true,
+    "trained_beats_zero_shot": true,
+    "trained_beats_reference": false,
+    "recovered_zero_shot_regression_fraction": 0.41235389565822667
+  },
+  "training": {
+    "steps": 112,
+    "checkpoint_selection": "generation",
+    "distill_weight": 0.1,
+    "distill_temperature": 2.0,
+    "distill_teacher_mode": "cached-lambda0",
+    "distill_token_mode": "context",
+    "min_generation_score_to_continue": 0.05,
+    "cached_teacher_rows": 24,
+    "eval_checkpoints": [
+      {
+        "step": 28,
+        "loss": 10.196793913841248,
+        "perplexity": 26817.060546875,
+        "batches": 8,
+        "tokens": 512,
+        "zero_shot_loss_delta": 7.455672860145569,
+        "trained_loss_delta": 4.3812971115112305,
+        "zero_shot_regressed_vs_reference": true,
+        "trained_beats_zero_shot": true,
+        "trained_beats_reference": false,
+        "recovered_zero_shot_regression_fraction": 0.41235389565822667,
+        "generation_quality": {
+          "count": 20,
+          "exact_substring_rate": 0.0,
+          "avg_token_overlap_f1": 0.008893280632411068,
+          "avg_expected_token_recall": 0.0073232323232323236,
+          "avg_repetition_2gram_rate": 0.14697358197358196,
+          "avg_repetition_3gram_rate": 0.10898692810457515,
+          "avg_semantic_similarity": 0.08845933615230024,
+          "records": [
+            {
+              "id": "qa-0003-training",
+              "category": "training",
+              "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+              "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+              "generated": "' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' '",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 0,
+                "expected_tokens": 23,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.005612329579889774
+              }
+            },
+            {
+              "id": "qa-0008-vram",
+              "category": "vram",
+              "prompt": "What is the Project N consumer-GPU memory target?",
+              "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+              "generated": "11799999699977777777777777778888",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 20,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.12155245244503021
+              }
+            },
+            {
+              "id": "qa-0013-evaluation",
+              "category": "evaluation",
+              "prompt": "Why is the larger corpus split-labeled?",
+              "expected": "Split labels let training use train rows while validation and test rows remain held out for checkpoint selection and generation checks.",
+              "generated": "55999222222222222222222222222222",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 21,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.07175128161907196
+              }
+            },
+            {
+              "id": "qa-0018-objective",
+              "category": "objective",
+              "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+              "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+              "generated": "was of ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( (",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 2,
+                "expected_tokens": 24,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.1112922802567482
+              }
+            },
+            {
+              "id": "qa-0023-objective",
+              "category": "objective",
+              "prompt": "Why keep document LM batches in the mixed objective?",
+              "expected": "Document LM batches help preserve general next-token behavior while QA batches teach prompt-answer completion.",
+              "generated": "6666666667777777777777777777778",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 16,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": -0.004035372287034988
+              }
+            },
+            {
+              "id": "qa-0028-data",
+              "category": "data",
+              "prompt": "Why should Project N avoid training on test prompts?",
+              "expected": "Training on test prompts would leak the final generation gate and make the quality result untrustworthy.",
+              "generated": "( ( ( ( ( ( ( ( ( ( ( ( ( ( ( [ [ [ [ [ [ [ \" [ [ [ \" \" ( \" \"**",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 0,
+                "expected_tokens": 16,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": -0.0013925954699516296
+              }
+            },
+            {
+              "id": "qa-0033-generation",
+              "category": "generation",
+              "prompt": "What does expected-token recall measure?",
+              "expected": "Expected-token recall measures how much of the reference answer's token set appears in the generated answer.",
+              "generated": "generic memory of was?444444444444444444444444444",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.08695652173913045,
+                "expected_token_recall": 0.05555555555555555,
+                "generated_tokens": 5,
+                "expected_tokens": 18,
+                "overlap_tokens": 1,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.28098851442337036
+              }
+            },
+            {
+              "id": "qa-0038-distillation",
+              "category": "distillation",
+              "prompt": "What is cached lambda-zero distillation?",
+              "expected": "Cached lambda-zero distillation records lambda 0 teacher logits before training and reuses them during lambda 1 recovery.",
+              "generated": "33333388888888880000000000000000",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 18,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.07664619386196136
+              }
+            },
+            {
+              "id": "qa-0043-architecture",
+              "category": "architecture",
+              "prompt": "Which modules are left full precision in the attention_gate baseline?",
+              "expected": "The baseline leaves up_proj, down_proj, embeddings, normalization layers, and lm_head full precision.",
+              "generated": "no no re... no no no ne no no ne no not ne... no ne ne ne ne ne**********************",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 19,
+                "expected_tokens": 12,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.5555555555555556,
+                "repetition_3gram_rate": 0.23529411764705888,
+                "semantic_similarity": 0.05388009548187256
+              }
+            },
+            {
+              "id": "qa-0048-packing",
+              "category": "packing",
+              "prompt": "What does pack/reload loss equivalence prove?",
+              "expected": "It proves the saved packed artifact reloads with nearly the same measured loss as the in-memory compressed model.",
+              "generated": "through circuit circuit? circuit? circuit?444444444444444444444333",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 6,
+                "expected_tokens": 19,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.4,
+                "repetition_3gram_rate": 0.25,
+                "semantic_similarity": 0.009850533679127693
+              }
+            },
+            {
+              "id": "qa-0053-vram",
+              "category": "vram",
+              "prompt": "Why does block cycling help with VRAM?",
+              "expected": "Block cycling keeps optimizer state for only the active layer block instead of maintaining full optimizer state for all compressed layers.",
+              "generated": "corners corners corners corners corners corners corners corners and corners not with ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( **",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 12,
+                "expected_tokens": 21,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.5454545454545454,
+                "repetition_3gram_rate": 0.5,
+                "semantic_similarity": 0.1666937917470932
+              }
+            },
+            {
+              "id": "qa-0058-release",
+              "category": "release",
+              "prompt": "Can Project N currently claim real-world model quality?",
+              "expected": "No. It can claim promising compression mechanics under 6GB, but real-world model quality requires much stronger held-out generation results.",
+              "generated": "in randomrood-------799999 features99999999922277",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 4,
+                "expected_tokens": 21,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.11470219492912292
+              }
+            },
+            {
+              "id": "nat-0000-science",
+              "category": "science",
+              "prompt": "What does photosynthesis produce?",
+              "expected": "Photosynthesis produces glucose and oxygen using sunlight, water, and carbon dioxide.",
+              "generated": "oreoup a up up a gib in- gib a gib a8888888888888888888",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 11,
+                "expected_tokens": 11,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.09999999999999998,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.06525378674268723
+              }
+            },
+            {
+              "id": "nat-0001-science",
+              "category": "science",
+              "prompt": "What is the speed of light in a vacuum?",
+              "expected": "The speed of light in a vacuum is approximately 299,792,458 metres per second.",
+              "generated": "11188800089999998111116666222222",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 15,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.15307959914207458
+              }
+            },
+            {
+              "id": "nat-0002-science",
+              "category": "science",
+              "prompt": "What is the chemical formula for water?",
+              "expected": "The chemical formula for water is H2O.",
+              "generated": "11111111111111111100000000000088",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 7,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.07247520983219147
+              }
+            },
+            {
+              "id": "nat-0003-science",
+              "category": "science",
+              "prompt": "What force keeps planets in orbit around the Sun?",
+              "expected": "Gravity keeps planets in orbit around the Sun.",
+              "generated": "?\n**2624.4.4.6.6.6.6.6.2.2.2.2.2.2",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 14,
+                "expected_tokens": 8,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.5384615384615384,
+                "repetition_3gram_rate": 0.41666666666666663,
+                "semantic_similarity": -0.05857674777507782
+              }
+            },
+            {
+              "id": "nat-0004-science",
+              "category": "science",
+              "prompt": "What is the powerhouse of the cell?",
+              "expected": "The mitochondrion is the powerhouse of the cell because it produces ATP through cellular respiration.",
+              "generated": "41660400000000000000000 aspects0 aspects000000",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 3,
+                "expected_tokens": 15,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": -0.00620979443192482
+              }
+            },
+            {
+              "id": "nat-0005-science",
+              "category": "science",
+              "prompt": "What are the three states of matter?",
+              "expected": "The three common states of matter are solid, liquid, and gas.",
+              "generated": "of of of of of of of of of of of111144444444444444444",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.09090909090909091,
+                "expected_token_recall": 0.09090909090909091,
+                "generated_tokens": 11,
+                "expected_tokens": 11,
+                "overlap_tokens": 1,
+                "repetition_2gram_rate": 0.8,
+                "repetition_3gram_rate": 0.7777777777777778,
+                "semantic_similarity": 0.06944774091243744
+              }
+            },
+            {
+              "id": "nat-0006-science",
+              "category": "science",
+              "prompt": "What element has the atomic number 1?",
+              "expected": "Hydrogen has atomic number 1, making it the lightest and most abundant element.",
+              "generated": "66666666666666666666666666623233",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 13,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.14074891805648804
+              }
+            },
+            {
+              "id": "nat-0007-math",
+              "category": "math",
+              "prompt": "What is 17 multiplied by 6?",
+              "expected": "17 multiplied by 6 equals 102.",
+              "generated": "67666666667777366663333333333333",
+              "score": {
+                "exact_substring": false,
+                "token_overlap_f1": 0.0,
+                "expected_token_recall": 0.0,
+                "generated_tokens": 1,
+                "expected_tokens": 6,
+                "overlap_tokens": 0,
+                "repetition_2gram_rate": 0.0,
+                "repetition_3gram_rate": 0.0,
+                "semantic_similarity": 0.325426310300827
+              }
+            }
+          ]
+        },
+        "generation_selection_score": 0.016216512955643393
+      }
+    ],
+    "best_eval_checkpoint": {
+      "step": 28,
+      "loss": 10.196793913841248,
+      "perplexity": 26817.060546875,
+      "batches": 8,
+      "tokens": 512,
+      "zero_shot_loss_delta": 7.455672860145569,
+      "trained_loss_delta": 4.3812971115112305,
+      "zero_shot_regressed_vs_reference": true,
+      "trained_beats_zero_shot": true,
+      "trained_beats_reference": false,
+      "recovered_zero_shot_regression_fraction": 0.41235389565822667,
+      "generation_quality": {
+        "count": 20,
+        "exact_substring_rate": 0.0,
+        "avg_token_overlap_f1": 0.008893280632411068,
+        "avg_expected_token_recall": 0.0073232323232323236,
+        "avg_repetition_2gram_rate": 0.14697358197358196,
+        "avg_repetition_3gram_rate": 0.10898692810457515,
+        "avg_semantic_similarity": 0.08845933615230024,
+        "records": [
+          {
+            "id": "qa-0003-training",
+            "category": "training",
+            "prompt": "What does cached-lambda0 teacher distillation compare the ternary model against?",
+            "expected": "It caches logits from the same model at lambda 0 and trains the lambda 1 path to stay closer to that continuous teacher.",
+            "generated": "' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' ' '",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 0,
+              "expected_tokens": 23,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.005612329579889774
+            }
+          },
+          {
+            "id": "qa-0008-vram",
+            "category": "vram",
+            "prompt": "What is the Project N consumer-GPU memory target?",
+            "expected": "The engineering target is to keep the Qwen compressed training and proof runs under 6144 MB of peak allocated VRAM.",
+            "generated": "11799999699977777777777777778888",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 1,
+              "expected_tokens": 20,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.12155245244503021
+            }
+          },
+          {
+            "id": "qa-0013-evaluation",
+            "category": "evaluation",
+            "prompt": "Why is the larger corpus split-labeled?",
+            "expected": "Split labels let training use train rows while validation and test rows remain held out for checkpoint selection and generation checks.",
+            "generated": "55999222222222222222222222222222",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 1,
+              "expected_tokens": 21,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.07175128161907196
+            }
+          },
+          {
+            "id": "qa-0018-objective",
+            "category": "objective",
+            "prompt": "Why add QA-SFT instead of only changing checkpoint selection?",
+            "expected": "Checkpoint selection can pick a less bad checkpoint, but QA-SFT changes the training signal so the model is directly rewarded for answer tokens.",
+            "generated": "was of ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( (",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 2,
+              "expected_tokens": 24,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.1112922802567482
+            }
+          },
+          {
+            "id": "qa-0023-objective",
+            "category": "objective",
+            "prompt": "Why keep document LM batches in the mixed objective?",
+            "expected": "Document LM batches help preserve general next-token behavior while QA batches teach prompt-answer completion.",
+            "generated": "6666666667777777777777777777778",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 1,
+              "expected_tokens": 16,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": -0.004035372287034988
+            }
+          },
+          {
+            "id": "qa-0028-data",
+            "category": "data",
+            "prompt": "Why should Project N avoid training on test prompts?",
+            "expected": "Training on test prompts would leak the final generation gate and make the quality result untrustworthy.",
+            "generated": "( ( ( ( ( ( ( ( ( ( ( ( ( ( ( [ [ [ [ [ [ [ \" [ [ [ \" \" ( \" \"**",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 0,
+              "expected_tokens": 16,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": -0.0013925954699516296
+            }
+          },
+          {
+            "id": "qa-0033-generation",
+            "category": "generation",
+            "prompt": "What does expected-token recall measure?",
+            "expected": "Expected-token recall measures how much of the reference answer's token set appears in the generated answer.",
+            "generated": "generic memory of was?444444444444444444444444444",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08695652173913045,
+              "expected_token_recall": 0.05555555555555555,
+              "generated_tokens": 5,
+              "expected_tokens": 18,
+              "overlap_tokens": 1,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.28098851442337036
+            }
+          },
+          {
+            "id": "qa-0038-distillation",
+            "category": "distillation",
+            "prompt": "What is cached lambda-zero distillation?",
+            "expected": "Cached lambda-zero distillation records lambda 0 teacher logits before training and reuses them during lambda 1 recovery.",
+            "generated": "33333388888888880000000000000000",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 1,
+              "expected_tokens": 18,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.07664619386196136
+            }
+          },
+          {
+            "id": "qa-0043-architecture",
+            "category": "architecture",
+            "prompt": "Which modules are left full precision in the attention_gate baseline?",
+            "expected": "The baseline leaves up_proj, down_proj, embeddings, normalization layers, and lm_head full precision.",
+            "generated": "no no re... no no no ne no no ne no not ne... no ne ne ne ne ne**********************",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 19,
+              "expected_tokens": 12,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.5555555555555556,
+              "repetition_3gram_rate": 0.23529411764705888,
+              "semantic_similarity": 0.05388009548187256
+            }
+          },
+          {
+            "id": "qa-0048-packing",
+            "category": "packing",
+            "prompt": "What does pack/reload loss equivalence prove?",
+            "expected": "It proves the saved packed artifact reloads with nearly the same measured loss as the in-memory compressed model.",
+            "generated": "through circuit circuit? circuit? circuit?444444444444444444444333",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 6,
+              "expected_tokens": 19,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.4,
+              "repetition_3gram_rate": 0.25,
+              "semantic_similarity": 0.009850533679127693
+            }
+          },
+          {
+            "id": "qa-0053-vram",
+            "category": "vram",
+            "prompt": "Why does block cycling help with VRAM?",
+            "expected": "Block cycling keeps optimizer state for only the active layer block instead of maintaining full optimizer state for all compressed layers.",
+            "generated": "corners corners corners corners corners corners corners corners and corners not with ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( **",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 12,
+              "expected_tokens": 21,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.5454545454545454,
+              "repetition_3gram_rate": 0.5,
+              "semantic_similarity": 0.1666937917470932
+            }
+          },
+          {
+            "id": "qa-0058-release",
+            "category": "release",
+            "prompt": "Can Project N currently claim real-world model quality?",
+            "expected": "No. It can claim promising compression mechanics under 6GB, but real-world model quality requires much stronger held-out generation results.",
+            "generated": "in randomrood-------799999 features99999999922277",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 4,
+              "expected_tokens": 21,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.11470219492912292
+            }
+          },
+          {
+            "id": "nat-0000-science",
+            "category": "science",
+            "prompt": "What does photosynthesis produce?",
+            "expected": "Photosynthesis produces glucose and oxygen using sunlight, water, and carbon dioxide.",
+            "generated": "oreoup a up up a gib in- gib a gib a8888888888888888888",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 11,
+              "expected_tokens": 11,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.09999999999999998,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.06525378674268723
+            }
+          },
+          {
+            "id": "nat-0001-science",
+            "category": "science",
+            "prompt": "What is the speed of light in a vacuum?",
+            "expected": "The speed of light in a vacuum is approximately 299,792,458 metres per second.",
+            "generated": "11188800089999998111116666222222",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 1,
+              "expected_tokens": 15,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.15307959914207458
+            }
+          },
+          {
+            "id": "nat-0002-science",
+            "category": "science",
+            "prompt": "What is the chemical formula for water?",
+            "expected": "The chemical formula for water is H2O.",
+            "generated": "11111111111111111100000000000088",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 1,
+              "expected_tokens": 7,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.07247520983219147
+            }
+          },
+          {
+            "id": "nat-0003-science",
+            "category": "science",
+            "prompt": "What force keeps planets in orbit around the Sun?",
+            "expected": "Gravity keeps planets in orbit around the Sun.",
+            "generated": "?\n**2624.4.4.6.6.6.6.6.2.2.2.2.2.2",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 14,
+              "expected_tokens": 8,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.5384615384615384,
+              "repetition_3gram_rate": 0.41666666666666663,
+              "semantic_similarity": -0.05857674777507782
+            }
+          },
+          {
+            "id": "nat-0004-science",
+            "category": "science",
+            "prompt": "What is the powerhouse of the cell?",
+            "expected": "The mitochondrion is the powerhouse of the cell because it produces ATP through cellular respiration.",
+            "generated": "41660400000000000000000 aspects0 aspects000000",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 3,
+              "expected_tokens": 15,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": -0.00620979443192482
+            }
+          },
+          {
+            "id": "nat-0005-science",
+            "category": "science",
+            "prompt": "What are the three states of matter?",
+            "expected": "The three common states of matter are solid, liquid, and gas.",
+            "generated": "of of of of of of of of of of of111144444444444444444",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.09090909090909091,
+              "expected_token_recall": 0.09090909090909091,
+              "generated_tokens": 11,
+              "expected_tokens": 11,
+              "overlap_tokens": 1,
+              "repetition_2gram_rate": 0.8,
+              "repetition_3gram_rate": 0.7777777777777778,
+              "semantic_similarity": 0.06944774091243744
+            }
+          },
+          {
+            "id": "nat-0006-science",
+            "category": "science",
+            "prompt": "What element has the atomic number 1?",
+            "expected": "Hydrogen has atomic number 1, making it the lightest and most abundant element.",
+            "generated": "66666666666666666666666666623233",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 1,
+              "expected_tokens": 13,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.14074891805648804
+            }
+          },
+          {
+            "id": "nat-0007-math",
+            "category": "math",
+            "prompt": "What is 17 multiplied by 6?",
+            "expected": "17 multiplied by 6 equals 102.",
+            "generated": "67666666667777366663333333333333",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.0,
+              "expected_token_recall": 0.0,
+              "generated_tokens": 1,
+              "expected_tokens": 6,
+              "overlap_tokens": 0,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.325426310300827
+            }
+          }
+        ]
+      },
+      "generation_selection_score": 0.016216512955643393
+    },
+    "stopped_early": true,
+    "stopped_early_at_step": 28,
+    "stopped_early_reason": "generation_selection_score 0.0162 < threshold 0.0500",
+    "elapsed_seconds": 104.51615919999313,
+    "losses": [
+      15.199337005615234,
+      13.676100730895996,
+      14.640633583068848,
+      13.791946411132812,
+      14.47822380065918,
+      13.393864631652832,
+      13.171886444091797,
+      12.236153602600098,
+      13.340163230895996,
+      12.55836296081543,
+      11.52218246459961,
+      12.702585220336914,
+      11.747859001159668,
+      10.523324012756348,
+      12.221445083618164,
+      10.938080787658691,
+      12.036864280700684,
+      11.175762176513672,
+      11.256606101989746,
+      10.199543952941895,
+      10.720380783081055,
+      9.700839042663574,
+      9.564492225646973,
+      10.521280288696289,
+      10.322400093078613,
+      9.25508975982666,
+      10.397173881530762,
+      9.809198379516602
+    ],
+    "task_losses": [
+      14.019649505615234,
+      12.668288230895996,
+      13.390633583068848,
+      12.698196411132812,
+      13.46259880065918,
+      12.315739631652832,
+      12.148448944091797,
+      11.310372352600098,
+      12.199538230895996,
+      11.55055046081543,
+      10.70968246459961,
+      11.702585220336914,
+      10.841609001159668,
+      9.773324012756348,
+      11.276132583618164,
+      10.113862037658691,
+      11.216551780700684,
+      10.351543426513672,
+      10.444106101989746,
+      9.484700202941895,
+      9.782880783081055,
+      8.919589042663574,
+      8.990273475646973,
+      9.677530288696289,
+      9.525525093078613,
+      8.64962100982666,
+      9.541705131530762,
+      9.086542129516602
+    ],
+    "distill_losses": [
+      11.8125,
+      10.0625,
+      12.5,
+      10.9375,
+      10.1875,
+      10.75,
+      10.25,
+      9.25,
+      11.4375,
+      10.0625,
+      8.125,
+      10.0,
+      9.0625,
+      7.5,
+      9.4375,
+      8.25,
+      8.1875,
+      8.25,
+      8.125,
+      7.15625,
+      9.375,
+      7.8125,
+      5.75,
+      8.4375,
+      7.96875,
+      6.0625,
+      8.5625,
+      7.21875
+    ],
+    "lambda_history": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "final_loss": 9.809198379516602,
+    "final_task_loss": 9.086542129516602,
+    "final_distill_loss": 7.21875
+  },
+  "adapter_save_reload_proof": null,
+  "stopped_early": true,
+  "source_peak": {
+    "allocated_mb": 1260.87890625,
+    "reserved_mb": 2272.0,
+    "peak_allocated_mb": 1726.953125,
+    "peak_reserved_mb": 2272.0
+  }
+}

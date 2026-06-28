@@ -442,19 +442,20 @@ def load_adapter_state(
 
 class DACCorrectedRMSNorm(nn.Module):
     """Wraps an RMSNorm layer to apply a deviation-aware bias correction vector."""
-    def __init__(self, original_norm: nn.Module) -> None:
+    def __init__(self, original_norm: nn.Module, *, correction_scale: float = 1.0) -> None:
         super().__init__()
         self.original_norm = original_norm
+        self.correction_scale = float(correction_scale)
         self.bias_correction = nn.Parameter(
             torch.zeros(original_norm.weight.shape[0], device=original_norm.weight.device, dtype=original_norm.weight.dtype),
             requires_grad=False
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.original_norm(x - self.bias_correction)
+        return self.original_norm(x - (self.bias_correction * self.correction_scale))
 
 
-def apply_dac_corrections(model: nn.Module, report_path: Union[str, Path]) -> int:
+def apply_dac_corrections(model: nn.Module, report_path: Union[str, Path], *, correction_scale: float = 1.0) -> int:
     """Applies systematic mean-shift bias corrections to post_attention_layernorms."""
     import json
     with open(report_path, "r", encoding="utf-8") as f:
@@ -504,10 +505,11 @@ def apply_dac_corrections(model: nn.Module, report_path: Union[str, Path]) -> in
         original_norm = layer.post_attention_layernorm
         
         if not isinstance(original_norm, DACCorrectedRMSNorm):
-            wrapped_norm = DACCorrectedRMSNorm(original_norm)
+            wrapped_norm = DACCorrectedRMSNorm(original_norm, correction_scale=correction_scale)
             layer.post_attention_layernorm = wrapped_norm
         else:
             wrapped_norm = original_norm
+            wrapped_norm.correction_scale = float(correction_scale)
             
         shift_tensor = shift_tensor.to(device=wrapped_norm.bias_correction.device, dtype=wrapped_norm.bias_correction.dtype)
         with torch.no_grad():

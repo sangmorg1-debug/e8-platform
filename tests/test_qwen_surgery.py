@@ -252,6 +252,48 @@ def test_apply_dac_corrections(tmp_path):
     )
 
 
+def test_dac_corrected_rmsnorm_supports_signed_scale():
+    from neuro_symbolic import DACCorrectedRMSNorm
+
+    class PassThroughNorm(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.weight = nn.Parameter(torch.ones(3))
+
+        def forward(self, x):
+            return x
+
+    wrapped = DACCorrectedRMSNorm(PassThroughNorm(), correction_scale=0.25)
+    with torch.no_grad():
+        wrapped.bias_correction.copy_(torch.tensor([1.0, 2.0, 3.0]))
+
+    x = torch.tensor([[10.0, 10.0, 10.0]])
+    torch.testing.assert_close(wrapped(x), torch.tensor([[9.75, 9.5, 9.25]]))
+
+    wrapped.correction_scale = -0.25
+    torch.testing.assert_close(wrapped(x), torch.tensor([[10.25, 10.5, 10.75]]))
+
+
+def test_apply_dac_corrections_reapplies_scale_without_double_wrapping(tmp_path):
+    from neuro_symbolic import apply_dac_corrections, DACCorrectedRMSNorm
+
+    model = TinyQwenForCausalLM(hidden_size=8, num_layers=1)
+    report_file = tmp_path / "report.json"
+    report_file.write_text(
+        json.dumps({"format": "dac_activation_shift_v1", "layers": {"0": [0.1] * 8}}),
+        encoding="utf-8",
+    )
+
+    assert apply_dac_corrections(model, report_file, correction_scale=0.25) == 1
+    wrapped = model.model.layers[0].post_attention_layernorm
+    assert isinstance(wrapped, DACCorrectedRMSNorm)
+    assert wrapped.correction_scale == 0.25
+
+    assert apply_dac_corrections(model, report_file, correction_scale=-0.1) == 1
+    assert model.model.layers[0].post_attention_layernorm is wrapped
+    assert wrapped.correction_scale == -0.1
+
+
 def test_apply_dac_corrections_rejects_bad_format(tmp_path):
     from neuro_symbolic import apply_dac_corrections
 
