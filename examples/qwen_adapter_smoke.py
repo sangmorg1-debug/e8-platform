@@ -86,12 +86,15 @@ def capture_adapter_weights(model: nn.Module) -> list[dict[str, torch.Tensor]]:
     snapshots = []
     for module in model.modules():
         if isinstance(module, LowRankAdapter):
-            snapshots.append(
-                {
-                    "lora_a": module.lora_a.weight.detach().cpu().clone(),
-                    "lora_b": module.lora_b.weight.detach().cpu().clone(),
-                }
-            )
+            entry = {
+                "lora_a": module.lora_a.weight.detach().cpu().clone(),
+                "lora_b": module.lora_b.weight.detach().cpu().clone(),
+            }
+            if module.dora_m is not None:
+                entry["dora_m"] = module.dora_m.detach().cpu().clone()
+            if module.hgf_gate is not None:
+                entry["hgf_gate"] = module.hgf_gate.detach().cpu().clone()
+            snapshots.append(entry)
     return snapshots
 
 
@@ -103,6 +106,10 @@ def restore_adapter_weights(model: nn.Module, snapshot: list[dict[str, torch.Ten
         for module, state in zip(modules, snapshot):
             module.lora_a.weight.copy_(state["lora_a"].to(device=module.lora_a.weight.device, dtype=module.lora_a.weight.dtype))
             module.lora_b.weight.copy_(state["lora_b"].to(device=module.lora_b.weight.device, dtype=module.lora_b.weight.dtype))
+            if "dora_m" in state and module.dora_m is not None:
+                module.dora_m.copy_(state["dora_m"].to(device=module.dora_m.device, dtype=module.dora_m.dtype))
+            if "hgf_gate" in state and module.hgf_gate is not None:
+                module.hgf_gate.copy_(state["hgf_gate"].to(device=module.hgf_gate.device, dtype=module.hgf_gate.dtype))
 
 
 def build_lambda0_teacher_cache(model: nn.Module, batch_pool) -> torch.Tensor:
@@ -183,6 +190,21 @@ def run_adapter_training_steps(
         current_lambda = min(1.0, step / lambda_warmup_steps) if lambda_warmup_steps > 0 else 1.0
         lambda_history.append(current_lambda)
         set_bitlinear_lambda(model, current_lambda)
+
+        # HGF 3-stage gate scheduling
+        warmup_end = int(0.3 * steps)
+        regularize_end = int(0.7 * steps)
+        for m in model.modules():
+            if isinstance(m, LowRankAdapter) and m.use_hgf:
+                if step < warmup_end:
+                    m.hgf_gate.requires_grad = True
+                elif step < regularize_end:
+                    m.hgf_gate.requires_grad = True
+                    # Regularization: clamp gate value to prevent bypassing ternary backbone
+                    with torch.no_grad():
+                        m.hgf_gate.clamp_(max=0.0)
+                else:
+                    m.hgf_gate.requires_grad = False
 
         payload = select_training_batch_payload(batch_pool, step, batch_size)
         input_ids = payload["input_ids"]
@@ -344,6 +366,7 @@ def run_adapter_smoke(args) -> dict[str, object]:
         exclude_start_layers=args.exclude_start_layers,
         exclude_end_layers=args.exclude_end_layers,
         use_dora=args.use_dora,
+        use_hgf=args.use_hgf,
     )
     trainable_tensors = freeze_non_adapter_parameters(model)
     adapter_params = collect_low_rank_adapter_parameters(model)
@@ -421,6 +444,7 @@ def run_adapter_smoke(args) -> dict[str, object]:
             exclude_start_layers=args.exclude_start_layers,
             exclude_end_layers=args.exclude_end_layers,
             use_dora=args.use_dora,
+            use_hgf=args.use_hgf,
         )
         load_result = load_adapter_state(fresh_model, save_path)
         set_bitlinear_lambda(fresh_model, 1.0)
@@ -538,6 +562,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--use-dora",
         action="store_true",
         help="If set, use weight-decomposed low-rank adaptation (DoRA) for adapter wrappers.",
+    )
+    parser.add_argument(
+        "--use-hgf",
+        action="store_true",
+        help="If set, use Hybrid Gated Flow (HGF) learnable gates for adapter routing.",
     )
     return parser
 

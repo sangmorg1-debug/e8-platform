@@ -295,3 +295,42 @@ def test_dora_save_load_roundtrip():
             assert torch.allclose(ma.lora_b.weight, fa.lora_b.weight)
             assert torch.allclose(ma.dora_m, fa.dora_m)
 
+
+def _make_hgf_adapter_model(d: int = 8, layers: int = 2, rank: int = 2) -> nn.Module:
+    model = _TinyModel(d=d, layers=layers)
+    swap_linear_to_bitlinear(model, target_modules={"q_proj", "v_proj", "o_proj"}, apply_rmsnorm=False)
+    set_bitlinear_lambda(model, 1.0)
+    add_low_rank_adapters(model, target_modules={"q_proj", "v_proj", "o_proj"}, rank=rank, alpha=float(rank * 2), use_dora=True, use_hgf=True)
+    freeze_non_adapter_parameters(model)
+    with torch.no_grad():
+        for module in model.modules():
+            if isinstance(module, LowRankAdapter):
+                nn.init.normal_(module.lora_a.weight)
+                nn.init.normal_(module.lora_b.weight)
+                nn.init.normal_(module.dora_m)
+                nn.init.normal_(module.hgf_gate)
+    return model
+
+
+def test_hgf_save_load_roundtrip():
+    model = _make_hgf_adapter_model(rank=2)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "hgf_adapters.pt"
+        save_result = save_adapter_state(model, path)
+        assert save_result["adapter_count"] == 6
+        
+        # Build fresh hgf model
+        fresh = _make_hgf_adapter_model(rank=2)
+        load_result = load_adapter_state(fresh, path)
+        assert load_result["adapter_count"] == 6
+        
+        # Verify weight equality
+        model_adapters = [m for m in model.modules() if isinstance(m, LowRankAdapter)]
+        fresh_adapters = [m for m in fresh.modules() if isinstance(m, LowRankAdapter)]
+        for ma, fa in zip(model_adapters, fresh_adapters):
+            assert torch.allclose(ma.lora_a.weight, fa.lora_a.weight)
+            assert torch.allclose(ma.lora_b.weight, fa.lora_b.weight)
+            assert torch.allclose(ma.dora_m, fa.dora_m)
+            assert torch.allclose(ma.hgf_gate, fa.hgf_gate)
+
+

@@ -6,6 +6,7 @@ from typing import Union
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 from .quantization import BitLinear
 
@@ -31,7 +32,7 @@ class LowRankAdapter(nn.Module):
     initialization behavior without adding a PEFT dependency.
     """
 
-    def __init__(self, base: nn.Module, *, rank: int = 4, alpha: float = 8.0, use_dora: bool = False) -> None:
+    def __init__(self, base: nn.Module, *, rank: int = 4, alpha: float = 8.0, use_dora: bool = False, use_hgf: bool = False) -> None:
         super().__init__()
         if rank < 1:
             raise ValueError("rank must be >= 1.")
@@ -75,6 +76,13 @@ class LowRankAdapter(nn.Module):
         else:
             self.register_parameter("dora_m", None)
 
+        self.use_hgf = use_hgf
+        if use_hgf:
+            # Initialize with a large negative value so that sigmoid(gate) is near zero at step zero
+            self.hgf_gate = nn.Parameter(torch.tensor(-5.0, device=device, dtype=dtype))
+        else:
+            self.register_parameter("hgf_gate", None)
+
     def _get_base_weight(self) -> torch.Tensor:
         if hasattr(self.base, "quantize_weights"):
             w_quant, gamma = self.base.quantize_weights()
@@ -83,11 +91,13 @@ class LowRankAdapter(nn.Module):
             return self.base.weight
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        gate_scale = torch.sigmoid(self.hgf_gate) if self.use_hgf else 1.0
+        
         if not self.use_dora:
-            return self.base(x) + (self.lora_b(self.lora_a(x)) * self.scaling)
+            return self.base(x) + (self.lora_b(self.lora_a(x)) * (self.scaling * gate_scale))
         
         W0 = self._get_base_weight()
-        delta_W = (self.lora_b.weight @ self.lora_a.weight) * self.scaling
+        delta_W = (self.lora_b.weight @ self.lora_a.weight) * (self.scaling * gate_scale)
         W_eff = W0 + delta_W
         W_norm = W_eff / (torch.norm(W_eff, p=2, dim=1, keepdim=True) + 1e-8)
         W_dora = self.dora_m * W_norm
@@ -189,6 +199,7 @@ def add_low_rank_adapters(
     exclude_start_layers: int = 0,
     exclude_end_layers: int = 0,
     use_dora: bool = False,
+    use_hgf: bool = False,
 ) -> int:
     """Wrap selected Linear-like children with trainable low-rank adapters."""
     targets = set(target_modules)
@@ -211,7 +222,7 @@ def add_low_rank_adapters(
             if not (hasattr(child, "in_features") and hasattr(child, "out_features")):
                 continue
 
-            setattr(parent, child_name, LowRankAdapter(child, rank=rank, alpha=alpha, use_dora=use_dora))
+            setattr(parent, child_name, LowRankAdapter(child, rank=rank, alpha=alpha, use_dora=use_dora, use_hgf=use_hgf))
             wrapped += 1
     return wrapped
 
@@ -224,6 +235,8 @@ def collect_low_rank_adapter_parameters(model: nn.Module) -> list[nn.Parameter]:
             params.extend(module.lora_b.parameters())
             if hasattr(module, "dora_m") and module.dora_m is not None:
                 params.append(module.dora_m)
+            if hasattr(module, "hgf_gate") and module.hgf_gate is not None:
+                params.append(module.hgf_gate)
     return params
 
 
@@ -300,9 +313,12 @@ def save_adapter_state(
                 "lora_a": module.lora_a.weight.detach().cpu().clone(),
                 "lora_b": module.lora_b.weight.detach().cpu().clone(),
                 "use_dora": module.use_dora,
+                "use_hgf": module.use_hgf,
             }
             if module.use_dora:
                 entry["dora_m"] = module.dora_m.detach().cpu().clone()
+            if module.use_hgf:
+                entry["hgf_gate"] = module.hgf_gate.detach().cpu().clone()
             adapters.append(entry)
     state = {
         "format": _ADAPTER_STATE_FORMAT,
@@ -381,8 +397,25 @@ def load_adapter_state(
                 raise ValueError(f"Adapter {model_name!r} expects dora_m but it is not in the saved state.")
         else:
             if hasattr(module, "dora_m") and module.dora_m is not None:
-                # Target has dora_m, but saved state doesn't. This is a mismatch.
                 raise ValueError(f"Adapter {model_name!r} has DoRA enabled but saved state does not.")
+
+        saved_use_hgf = entry.get("use_hgf", False)
+        if saved_use_hgf:
+            saved_hgf_gate = entry.get("hgf_gate")
+            if saved_hgf_gate is not None:
+                if not hasattr(module, "hgf_gate") or module.hgf_gate is None:
+                    module.register_parameter("hgf_gate", nn.Parameter(saved_hgf_gate.clone().to(device=module.lora_a.weight.device, dtype=module.lora_a.weight.dtype)))
+                else:
+                    if tuple(saved_hgf_gate.shape) != tuple(module.hgf_gate.shape):
+                        raise ValueError(
+                            f"Adapter {model_name!r}: hgf_gate shape mismatch: "
+                            f"saved {tuple(saved_hgf_gate.shape)}, model {tuple(module.hgf_gate.shape)}."
+                        )
+            else:
+                raise ValueError(f"Adapter {model_name!r} expects hgf_gate but it is not in the saved state.")
+        else:
+            if hasattr(module, "hgf_gate") and module.hgf_gate is not None:
+                raise ValueError(f"Adapter {model_name!r} has HGF enabled but saved state does not.")
 
     with torch.no_grad():
         for (model_name, module), entry in zip(model_adapters, saved):
@@ -395,5 +428,9 @@ def load_adapter_state(
             if entry.get("use_dora", False):
                 module.dora_m.copy_(
                     entry["dora_m"].to(device=module.dora_m.device, dtype=module.dora_m.dtype)
+                )
+            if entry.get("use_hgf", False):
+                module.hgf_gate.copy_(
+                    entry["hgf_gate"].to(device=module.hgf_gate.device, dtype=module.hgf_gate.dtype)
                 )
     return {"adapter_count": len(model_adapters), "path": str(path)}
