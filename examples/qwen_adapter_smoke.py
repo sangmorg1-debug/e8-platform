@@ -157,6 +157,7 @@ def run_adapter_training_steps(
     eval_generation_fn,
     checkpoint_selection: str,
     min_generation_score_to_continue: float = 0.0,
+    lambda_warmup_steps: int = 0,
 ) -> dict[str, object]:
     if checkpoint_selection not in CHECKPOINT_SELECTION_MODES:
         raise ValueError(f"Unsupported checkpoint_selection {checkpoint_selection!r}.")
@@ -167,6 +168,7 @@ def run_adapter_training_steps(
     losses: list[float] = []
     task_losses: list[float] = []
     distill_losses: list[float] = []
+    lambda_history: list[float] = []
     eval_checkpoints: list[dict[str, object]] = []
     best_eval_checkpoint = None
     best_snapshot = None
@@ -175,9 +177,13 @@ def run_adapter_training_steps(
     stopped_early_reason = None
     start = time.perf_counter()
 
-    set_bitlinear_lambda(model, 1.0)
     model.train()
     for step in range(steps):
+        # Calculate dynamic lambda
+        current_lambda = min(1.0, step / lambda_warmup_steps) if lambda_warmup_steps > 0 else 1.0
+        lambda_history.append(current_lambda)
+        set_bitlinear_lambda(model, current_lambda)
+
         payload = select_training_batch_payload(batch_pool, step, batch_size)
         input_ids = payload["input_ids"]
         labels = payload["labels"]
@@ -192,11 +198,10 @@ def run_adapter_training_steps(
                 model.eval()
                 with torch.no_grad():
                     teacher_logits = model(input_ids=input_ids).logits.detach()
-                set_bitlinear_lambda(model, 1.0)
+                set_bitlinear_lambda(model, current_lambda)
                 model.train()
 
         optimizer.zero_grad(set_to_none=True)
-        set_bitlinear_lambda(model, 1.0)
         out = model(input_ids=input_ids, labels=labels)
         task_loss = out.loss
         distill = (
@@ -219,6 +224,7 @@ def run_adapter_training_steps(
         print(
             f"  step={step + 1}/{steps} "
             f"batch_indices={batch_indices} "
+            f"lambda_t={current_lambda:.4f} "
             f"loss={losses[-1]:.4f} "
             f"task_loss={task_losses[-1]:.4f} "
             f"distill_loss={distill_losses[-1]:.4f}"
@@ -277,6 +283,7 @@ def run_adapter_training_steps(
         "losses": losses,
         "task_losses": task_losses,
         "distill_losses": distill_losses,
+        "lambda_history": lambda_history,
         "final_loss": losses[-1] if losses else None,
         "final_task_loss": task_losses[-1] if task_losses else None,
         "final_distill_loss": distill_losses[-1] if distill_losses else None,
@@ -322,6 +329,7 @@ def run_adapter_smoke(args) -> dict[str, object]:
         scaling_mode=args.scaling_mode,
         exclude_start_layers=args.exclude_start_layers,
         exclude_end_layers=args.exclude_end_layers,
+        apply_rmsnorm=args.apply_rmsnorm,
     )
     set_bitlinear_lambda(model, 0.0)
     reference = evaluate_text_loss(model, eval_batches)
@@ -370,6 +378,7 @@ def run_adapter_smoke(args) -> dict[str, object]:
         eval_generation_fn=eval_generation_fn,
         checkpoint_selection=args.checkpoint_selection,
         min_generation_score_to_continue=args.min_generation_score_to_continue,
+        lambda_warmup_steps=args.lambda_warmup_steps,
     )
 
     set_bitlinear_lambda(model, 1.0)
@@ -401,6 +410,7 @@ def run_adapter_smoke(args) -> dict[str, object]:
             scaling_mode=args.scaling_mode,
             exclude_start_layers=args.exclude_start_layers,
             exclude_end_layers=args.exclude_end_layers,
+            apply_rmsnorm=args.apply_rmsnorm,
         )
         set_bitlinear_lambda(fresh_model, 1.0)
         add_low_rank_adapters(
@@ -512,6 +522,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=0.0,
         dest="min_generation_score_to_continue",
         help="If > 0, report stopped_early=True when best checkpoint generation score is below this threshold.",
+    )
+    parser.add_argument(
+        "--apply-rmsnorm",
+        action="store_true",
+        help="If set, apply RMSNorm immediately preceding BitLinear projections.",
+    )
+    parser.add_argument(
+        "--lambda-warmup-steps",
+        type=int,
+        default=0,
+        help="Number of steps over which lambda_t is warmed up from 0.0 to 1.0. 0 means always 1.0.",
     )
     parser.add_argument(
         "--use-dora",
