@@ -162,3 +162,29 @@ def test_adapter_save_reload_with_boundary_isolation():
     assert save_result["adapter_count"] == 14
     assert load_result["adapter_count"] == 14
 
+
+def test_build_bnb_skip_modules():
+    from examples.qwen_baseline_compare import build_bnb_skip_modules
+    
+    # 28 layers, start 2 excluded, end 2 excluded
+    skip = build_bnb_skip_modules(num_layers=28, exclude_start=2, exclude_end=2)
+    assert skip == [
+        "model.layers.0",
+        "model.layers.1",
+        "model.layers.27",
+        "model.layers.26",
+    ]
+
+    # No exclusions
+    assert build_bnb_skip_modules(num_layers=28, exclude_start=0, exclude_end=0) == []
+
+
+def test_baseline_compare_parser_includes_exclusions():
+    from examples.qwen_baseline_compare import build_parser
+    parser = build_parser()
+    
+    args = parser.parse_args(["--exclude-start-layers", "2", "--exclude-end-layers", "4"])
+    assert args.exclude_start_layers == 2
+    assert args.exclude_end_layers == 4
+
+

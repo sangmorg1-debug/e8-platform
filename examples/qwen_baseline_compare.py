@@ -157,14 +157,35 @@ def _patch_set_submodule_if_missing() -> None:
     nn.Module.set_submodule = _set_submodule  # type: ignore[attr-defined]
 
 
+def build_bnb_skip_modules(num_layers: int, exclude_start: int, exclude_end: int) -> list[str]:
+    """Build the module list of layer names to leave unquantized (full precision)."""
+    skip_modules = []
+    if exclude_start > 0:
+        skip_modules.extend([f"model.layers.{i}" for i in range(exclude_start)])
+    if exclude_end > 0:
+        skip_modules.extend([f"model.layers.{num_layers - 1 - i}" for i in range(exclude_end)])
+    return skip_modules
+
+
 def run_bitsandbytes_8bit_baseline(args, tokenizer, device: torch.device, eval_batches, generation_records) -> dict[str, object]:
     _empty_cuda_cache(device)
     start = time.perf_counter()
     try:
         _patch_set_submodule_if_missing()
-        from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+        from transformers import AutoModelForCausalLM, BitsAndBytesConfig, AutoConfig
 
-        quantization_config = BitsAndBytesConfig(load_in_8bit=True)
+        config = AutoConfig.from_pretrained(args.model_name)
+        num_layers = getattr(config, "num_hidden_layers", 28)
+        skip_modules = build_bnb_skip_modules(
+            num_layers,
+            getattr(args, "exclude_start_layers", 0),
+            getattr(args, "exclude_end_layers", 0),
+        )
+
+        quantization_config = BitsAndBytesConfig(
+            load_in_8bit=True,
+            llm_int8_skip_modules=skip_modules if skip_modules else None,
+        )
         # Try explicit device assignment first; fall back to device_map="auto".
         load_kwargs = dict(
             quantization_config=quantization_config,
@@ -215,13 +236,22 @@ def run_bitsandbytes_4bit_nf4_baseline(args, tokenizer, device: torch.device, ev
     start = time.perf_counter()
     try:
         _patch_set_submodule_if_missing()
-        from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+        from transformers import AutoModelForCausalLM, BitsAndBytesConfig, AutoConfig
+
+        config = AutoConfig.from_pretrained(args.model_name)
+        num_layers = getattr(config, "num_hidden_layers", 28)
+        skip_modules = build_bnb_skip_modules(
+            num_layers,
+            getattr(args, "exclude_start_layers", 0),
+            getattr(args, "exclude_end_layers", 0),
+        )
 
         bnb_config = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
             bnb_4bit_compute_dtype=torch.bfloat16,
             bnb_4bit_use_double_quant=True,
+            llm_int8_skip_modules=skip_modules if skip_modules else None,
         )
         load_kwargs = dict(
             quantization_config=bnb_config,
@@ -315,6 +345,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--eval-batches", type=int, default=8)
     parser.add_argument("--generation-records", type=int, default=12)
     parser.add_argument("--max-new-tokens", type=int, default=32)
+    parser.add_argument("--exclude-start-layers", type=int, default=0,
+                        help="Number of starting decoder layers to leave unquantized (full precision).")
+    parser.add_argument("--exclude-end-layers", type=int, default=0,
+                        help="Number of ending decoder layers to leave unquantized (full precision).")
     parser.add_argument("--include-bitsandbytes-8bit", action="store_true")
     parser.add_argument("--include-bnb-4bit", action="store_true", dest="include_bnb_4bit",
                         help="Include bitsandbytes 4-bit NF4 baseline (avoids set_submodule issue).")
