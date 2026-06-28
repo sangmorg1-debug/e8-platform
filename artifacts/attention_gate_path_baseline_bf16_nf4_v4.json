@@ -1,0 +1,1093 @@
+{
+  "mode": "qwen-baseline-compare",
+  "model_name": "Qwen/Qwen3-0.6B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "corpus_jsonl": "benchmarks\\qwen_eval_corpus_v4.jsonl",
+  "eval_split": "validation",
+  "generation_split": "test",
+  "generation_records": 28,
+  "max_new_tokens": 32,
+  "results": [
+    {
+      "name": "full-bfloat16",
+      "status": "ok",
+      "loss": {
+        "loss": 5.815496802330017,
+        "perplexity": 335.4580383300781,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 28,
+        "exact_substring_rate": 0.07142857142857142,
+        "avg_token_overlap_f1": 0.2597568570652347,
+        "avg_expected_token_recall": 0.4565591884073511,
+        "avg_repetition_2gram_rate": 0.22884892610153404,
+        "avg_repetition_3gram_rate": 0.17508088210053724,
+        "avg_semantic_similarity": 0.5257059364978757,
+        "records": [
+          {
+            "id": "qa-0004-validation",
+            "category": "validation",
+            "prompt": "Why should longer Project N training use held-out validation?",
+            "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+            "generated": "What are the benefits of using held-out validation in training? What are the potential risks of using held-out validation in training? What are the pros and cons of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.25,
+              "expected_token_recall": 0.3333333333333333,
+              "generated_tokens": 30,
+              "expected_tokens": 18,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.3793103448275862,
+              "repetition_3gram_rate": 0.3214285714285714,
+              "semantic_similarity": 0.45068496465682983
+            }
+          },
+          {
+            "id": "qa-0009-architecture",
+            "category": "architecture",
+            "prompt": "Why did Project N stop trying full ternary everything for now?",
+            "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+            "generated": "What is the significance of the name \"Project N\" and its relation to the original project? What is the purpose of the name \"Project N\" in the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13333333333333333,
+              "expected_token_recall": 0.16666666666666666,
+              "generated_tokens": 27,
+              "expected_tokens": 17,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.23076923076923073,
+              "repetition_3gram_rate": 0.16000000000000003,
+              "semantic_similarity": 0.1508016139268875
+            }
+          },
+          {
+            "id": "qa-0014-kernels",
+            "category": "kernels",
+            "prompt": "What packed inference bug was fixed during the hybrid proof?",
+            "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+            "generated": "- Quora\nThis is a question about a specific bug that was fixed during the hybrid proof. The question is asking about the packed inference bug, which is",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13043478260869565,
+              "expected_token_recall": 0.15789473684210525,
+              "generated_tokens": 27,
+              "expected_tokens": 19,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.2628060281276703
+            }
+          },
+          {
+            "id": "qa-0019-objective",
+            "category": "objective",
+            "prompt": "What does answer-only QA-SFT mask out?",
+            "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+            "generated": "Answer only QA-SFT is a type of QA system that only outputs a single answer, and it is not designed to handle multiple answers. This means that when",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.20833333333333334,
+              "expected_token_recall": 0.2631578947368421,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 5,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.22683760523796082
+            }
+          },
+          {
+            "id": "qa-0024-objective",
+            "category": "objective",
+            "prompt": "What held-out metric is the current optimization target?",
+            "expected": "The current target is held-out generation quality, measured with exact substring, token-overlap F1, and expected-token recall.",
+            "generated": "What is the current optimization target for the model? What is the current model's performance on the test set? What is the current model's performance on the training",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.163265306122449,
+              "expected_token_recall": 0.21052631578947367,
+              "generated_tokens": 30,
+              "expected_tokens": 19,
+              "overlap_tokens": 4,
+              "repetition_2gram_rate": 0.3793103448275862,
+              "repetition_3gram_rate": 0.3214285714285714,
+              "semantic_similarity": 0.49978411197662354
+            }
+          },
+          {
+            "id": "qa-0029-data",
+            "category": "data",
+            "prompt": "What kind of corpus is qwen_eval_corpus_v1?",
+            "expected": "It is a deterministic local engineering corpus built from Project N documents and curated prompt-answer rows.",
+            "generated": "What is the purpose of this corpus? What is the structure of the corpus? What is the training data source for this corpus? What is the training method used",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08695652173913043,
+              "expected_token_recall": 0.11764705882352941,
+              "generated_tokens": 29,
+              "expected_tokens": 17,
+              "overlap_tokens": 2,
+              "repetition_2gram_rate": 0.3571428571428571,
+              "repetition_3gram_rate": 0.2592592592592593,
+              "semantic_similarity": 0.5530906915664673
+            }
+          },
+          {
+            "id": "qa-0034-generation",
+            "category": "generation",
+            "prompt": "What does token-overlap F1 measure?",
+            "expected": "Token-overlap F1 balances generated-token precision and expected-token recall using lexical token overlap.",
+            "generated": "How is it calculated? What is the difference between token-overlap F1 and F1 score? What is the difference between token-overlap F1 and F",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.3,
+              "expected_token_recall": 0.4,
+              "generated_tokens": 25,
+              "expected_tokens": 15,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.33333333333333337,
+              "repetition_3gram_rate": 0.30434782608695654,
+              "semantic_similarity": 0.6306602954864502
+            }
+          },
+          {
+            "id": "qa-0039-distillation",
+            "category": "distillation",
+            "prompt": "Why did Project N prefer cached lambda-zero distillation for the hybrid baseline?",
+            "expected": "Cached lambda-zero distillation was faster, stable, and recovered the attention_gate hybrid better than the earlier broad target attempts.",
+            "generated": "What are the key factors that influenced the decision to use cached lambda-zero distillation in the hybrid baseline? What are the potential benefits and drawbacks of using cached lambda",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.32,
+              "expected_token_recall": 0.4,
+              "generated_tokens": 30,
+              "expected_tokens": 19,
+              "overlap_tokens": 8,
+              "repetition_2gram_rate": 0.10344827586206895,
+              "repetition_3gram_rate": 0.0357142857142857,
+              "semantic_similarity": 0.6508849263191223
+            }
+          },
+          {
+            "id": "qa-0044-architecture",
+            "category": "architecture",
+            "prompt": "Why leave up_proj and down_proj full precision for now?",
+            "expected": "Prior ablations showed MLP compression was the hardest part, and leaving up_proj and down_proj full precision preserved more quality.",
+            "generated": "What is the purpose of this? What is the correct way to use it?\n\nI'm a beginner in machine learning, and I'm trying to implement a model",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08,
+              "expected_token_recall": 0.09523809523809523,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 2,
+              "repetition_2gram_rate": 0.1071428571428571,
+              "repetition_3gram_rate": 0.03703703703703709,
+              "semantic_similarity": 0.12355076521635056
+            }
+          },
+          {
+            "id": "qa-0049-packing",
+            "category": "packing",
+            "prompt": "What does a small pack/reload loss delta mean?",
+            "expected": "A small pack/reload loss delta means serialization and packed inference are not introducing a major extra regression.",
+            "generated": "How does it affect the performance of a system? What are the implications for the design of the system? What are the possible causes of this loss? What are",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1276595744680851,
+              "expected_token_recall": 0.16666666666666666,
+              "generated_tokens": 29,
+              "expected_tokens": 18,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.1428571428571429,
+              "repetition_3gram_rate": 0.07407407407407407,
+              "semantic_similarity": 0.27368295192718506
+            }
+          },
+          {
+            "id": "qa-0054-vram",
+            "category": "vram",
+            "prompt": "What does optimizer_state_entries report?",
+            "expected": "optimizer_state_entries reports how many parameter states the block-cycling optimizer is currently holding.",
+            "generated": "How does it work? What is the purpose of the optimizer_state_entries in the context of the model? What is the difference between optimizer_state_entries and optimizer_state",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.31111111111111117,
+              "expected_token_recall": 0.4666666666666667,
+              "generated_tokens": 25,
+              "expected_tokens": 13,
+              "overlap_tokens": 7,
+              "repetition_2gram_rate": 0.2068965517241379,
+              "repetition_3gram_rate": 0.0714285714285714,
+              "semantic_similarity": 0.6953170895576477
+            }
+          },
+          {
+            "id": "qa-0059-release",
+            "category": "release",
+            "prompt": "What has Project N already proven mechanically?",
+            "expected": "Project N has mechanically proven Qwen layer surgery, hybrid BitLinear recovery, block-cycling VRAM control, and packed reload checks under the 6GB target.",
+            "generated": "What is the significance of the project in the context of the future? What is the role of the project in the context of the future? What is the significance",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.07547169811320756,
+              "expected_token_recall": 0.08695652173913043,
+              "generated_tokens": 30,
+              "expected_tokens": 23,
+              "overlap_tokens": 2,
+              "repetition_2gram_rate": 0.5172413793103448,
+              "repetition_3gram_rate": 0.4285714285714286,
+              "semantic_similarity": 0.15777750313282013
+            }
+          },
+          {
+            "id": "nat-0008-math",
+            "category": "math",
+            "prompt": "What is the square root of 144?",
+            "expected": "The square root of 144 is 12.",
+            "generated": "What is the square root of 144? What is the square root of 144? What is the square root of 144",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.42857142857142855,
+              "expected_token_recall": 0.8571428571428571,
+              "generated_tokens": 21,
+              "expected_tokens": 7,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.65,
+              "repetition_3gram_rate": 0.631578947368421,
+              "semantic_similarity": 0.8750448226928711
+            }
+          },
+          {
+            "id": "nat-0009-math",
+            "category": "math",
+            "prompt": "How many degrees are in a right angle?",
+            "expected": "A right angle has 90 degrees.",
+            "generated": "Also, what is the value of the cosine of 30 degrees? Additionally, if a triangle has sides of 10, 10, and",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.22222222222222224,
+              "expected_token_recall": 0.5,
+              "generated_tokens": 21,
+              "expected_tokens": 6,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.4393315315246582
+            }
+          },
+          {
+            "id": "nat-0010-math",
+            "category": "math",
+            "prompt": "What is the value of pi to two decimal places?",
+            "expected": "Pi is approximately 3.14.",
+            "generated": "Also, what is the value of pi to three decimal places? Additionally, what is the value of pi to four decimal places? And what is the value of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.18181818181818182,
+              "expected_token_recall": 0.6,
+              "generated_tokens": 28,
+              "expected_tokens": 5,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.40740740740740744,
+              "repetition_3gram_rate": 0.3076923076923077,
+              "semantic_similarity": 0.68330979347229
+            }
+          },
+          {
+            "id": "nat-0011-math",
+            "category": "math",
+            "prompt": "What is 15 percent of 200?",
+            "expected": "15 percent of 200 is 30.",
+            "generated": "How do I calculate it?\n\nTo find 15% of 200, you can convert the percentage to a decimal by dividing by 10",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.21428571428571427,
+              "expected_token_recall": 0.5,
+              "generated_tokens": 22,
+              "expected_tokens": 6,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.8053948283195496
+            }
+          },
+          {
+            "id": "nat-0012-math",
+            "category": "math",
+            "prompt": "What is the formula for the area of a circle?",
+            "expected": "The area of a circle is pi times the radius squared.",
+            "generated": "Also, if the radius of a circle is 10, what is the area of the circle? Additionally, if the radius of a circle is 1",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.4444444444444444,
+              "expected_token_recall": 0.7272727272727273,
+              "generated_tokens": 25,
+              "expected_tokens": 11,
+              "overlap_tokens": 8,
+              "repetition_2gram_rate": 0.25,
+              "repetition_3gram_rate": 0.21739130434782605,
+              "semantic_similarity": 0.6726232767105103
+            }
+          },
+          {
+            "id": "nat-0013-geography",
+            "category": "geography",
+            "prompt": "What is the capital of France?",
+            "expected": "The capital of France is Paris.",
+            "generated": "The capital of France is Paris. The answer is Paris. The answer is correct. The answer is Paris. The answer is correct.\nThe answer is correct.",
+            "score": {
+              "exact_substring": true,
+              "token_overlap_f1": 0.375,
+              "expected_token_recall": 1.0,
+              "generated_tokens": 26,
+              "expected_tokens": 6,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.6,
+              "repetition_3gram_rate": 0.5416666666666667,
+              "semantic_similarity": 0.686188280582428
+            }
+          },
+          {
+            "id": "nat-0014-geography",
+            "category": "geography",
+            "prompt": "What is the largest ocean on Earth?",
+            "expected": "The Pacific Ocean is the largest ocean on Earth.",
+            "generated": "The answer is the Pacific Ocean. But why is this the case? What is the significance of the Pacific Ocean in the context of the Earth's history and development",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.35897435897435903,
+              "expected_token_recall": 0.7777777777777778,
+              "generated_tokens": 30,
+              "expected_tokens": 9,
+              "overlap_tokens": 7,
+              "repetition_2gram_rate": 0.13793103448275867,
+              "repetition_3gram_rate": 0.0357142857142857,
+              "semantic_similarity": 0.6326531171798706
+            }
+          },
+          {
+            "id": "nat-0015-geography",
+            "category": "geography",
+            "prompt": "What is the longest river in the world?",
+            "expected": "The Nile River in Africa is generally considered the longest river in the world.",
+            "generated": "The answer is the Nile River. But why is this the case? What are the reasons behind the Nile's significance in human history and culture? What are the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.32558139534883723,
+              "expected_token_recall": 0.5,
+              "generated_tokens": 29,
+              "expected_tokens": 14,
+              "overlap_tokens": 7,
+              "repetition_2gram_rate": 0.1071428571428571,
+              "repetition_3gram_rate": 0.03703703703703709,
+              "semantic_similarity": 0.6065561175346375
+            }
+          },
+          {
+            "id": "nat-0016-geography",
+            "category": "geography",
+            "prompt": "On which continent is Brazil located?",
+            "expected": "Brazil is located in South America.",
+            "generated": "Also, what is the name of the country that is the largest in area and has the highest number of people? Additionally, what is the name of the country",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1142857142857143,
+              "expected_token_recall": 0.3333333333333333,
+              "generated_tokens": 29,
+              "expected_tokens": 6,
+              "overlap_tokens": 2,
+              "repetition_2gram_rate": 0.25,
+              "repetition_3gram_rate": 0.18518518518518523,
+              "semantic_similarity": 0.28813159465789795
+            }
+          },
+          {
+            "id": "nat-0017-geography",
+            "category": "geography",
+            "prompt": "What is the capital of Japan?",
+            "expected": "The capital of Japan is Tokyo.",
+            "generated": "The capital of Japan is Tokyo. The answer is Tokyo. The question is a trick question. The answer is Tokyo. The answer is Tokyo. The answer is",
+            "score": {
+              "exact_substring": true,
+              "token_overlap_f1": 0.3636363636363636,
+              "expected_token_recall": 1.0,
+              "generated_tokens": 27,
+              "expected_tokens": 6,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.46153846153846156,
+              "repetition_3gram_rate": 0.4,
+              "semantic_similarity": 0.750141978263855
+            }
+          },
+          {
+            "id": "nat-0018-geography",
+            "category": "geography",
+            "prompt": "What mountain range separates Europe from Asia?",
+            "expected": "The Ural Mountains traditionally mark the boundary separating Europe from Asia.",
+            "generated": "Also, what is the name of the mountain range that separates Europe from North America? Additionally, what is the name of the mountain range that separates Asia from Africa",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.25000000000000006,
+              "expected_token_recall": 0.45454545454545453,
+              "generated_tokens": 29,
+              "expected_tokens": 11,
+              "overlap_tokens": 5,
+              "repetition_2gram_rate": 0.3214285714285714,
+              "repetition_3gram_rate": 0.2962962962962963,
+              "semantic_similarity": 0.6519938111305237
+            }
+          },
+          {
+            "id": "nat-0019-history",
+            "category": "history",
+            "prompt": "In what year did the First World War end?",
+            "expected": "The First World War ended in 1918.",
+            "generated": "Also, what is the name of the first ship that was launched in 1901 by the British Royal Navy? Additionally, what is the name of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1875,
+              "expected_token_recall": 0.42857142857142855,
+              "generated_tokens": 25,
+              "expected_tokens": 7,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.16666666666666663,
+              "repetition_3gram_rate": 0.13043478260869568,
+              "semantic_similarity": 0.2906280755996704
+            }
+          },
+          {
+            "id": "nat-0020-history",
+            "category": "history",
+            "prompt": "Who was the first person to walk on the Moon?",
+            "expected": "Neil Armstrong was the first person to walk on the Moon, in July 1969.",
+            "generated": "The answer is: _____________.\nAnswer:\nThe first person to walk on the Moon was **Neil Armstrong**.\n\n**Answer:** Neil Armstrong\n\n**Step",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.6666666666666667,
+              "expected_token_recall": 0.7857142857142857,
+              "generated_tokens": 20,
+              "expected_tokens": 14,
+              "overlap_tokens": 11,
+              "repetition_2gram_rate": 0.05555555555555558,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.7566231489181519
+            }
+          },
+          {
+            "id": "nat-0021-history",
+            "category": "history",
+            "prompt": "What empire built the Colosseum in Rome?",
+            "expected": "The Roman Empire built the Colosseum, completing it around 80 AD.",
+            "generated": "The answer is likely to be the Roman Empire. But I need to be sure. The Colosseum is a Roman structure. So, the answer is",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2777777777777778,
+              "expected_token_recall": 0.45454545454545453,
+              "generated_tokens": 25,
+              "expected_tokens": 11,
+              "overlap_tokens": 5,
+              "repetition_2gram_rate": 0.125,
+              "repetition_3gram_rate": 0.04347826086956519,
+              "semantic_similarity": 0.726622462272644
+            }
+          },
+          {
+            "id": "nat-0022-history",
+            "category": "history",
+            "prompt": "Which country launched the first artificial satellite?",
+            "expected": "The Soviet Union launched Sputnik 1, the first artificial satellite, in 1957.",
+            "generated": "The answer is: _____________.\nThe answer is: India.\n\n**Question**\nWhich country launched the first artificial satellite?\n\n**Choices:**\nA. India",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.4,
+              "expected_token_recall": 0.5,
+              "generated_tokens": 19,
+              "expected_tokens": 12,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.11764705882352944,
+              "repetition_3gram_rate": 0.0625,
+              "semantic_similarity": 0.5668940544128418
+            }
+          },
+          {
+            "id": "nat-0023-language",
+            "category": "language",
+            "prompt": "What is the opposite of the word 'ancient'?",
+            "expected": "The opposite of ancient is modern or new.",
+            "generated": "Also, can you provide a list of 1000 words on the topic of 'ancient'? Additionally, what is the difference between 'ancient",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.27586206896551724,
+              "expected_token_recall": 0.5,
+              "generated_tokens": 21,
+              "expected_tokens": 8,
+              "overlap_tokens": 4,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.6117507815361023
+            }
+          }
+        ]
+      },
+      "load_seconds": 10.236655699991388,
+      "peak_allocated_mb": 1273.14599609375,
+      "peak_reserved_mb": 1362.0,
+      "memory": {
+        "allocated_mb": 1231.67041015625,
+        "reserved_mb": 1362.0,
+        "peak_allocated_mb": 1273.14599609375,
+        "peak_reserved_mb": 1362.0
+      }
+    },
+    {
+      "name": "bitsandbytes-4bit-nf4",
+      "status": "ok",
+      "loss": {
+        "loss": 5.849027156829834,
+        "perplexity": 346.896728515625,
+        "batches": 8,
+        "tokens": 512
+      },
+      "generation_quality": {
+        "count": 28,
+        "exact_substring_rate": 0.07142857142857142,
+        "avg_token_overlap_f1": 0.2344994811731675,
+        "avg_expected_token_recall": 0.4328196478646933,
+        "avg_repetition_2gram_rate": 0.2111443417650636,
+        "avg_repetition_3gram_rate": 0.14989198123081607,
+        "avg_semantic_similarity": 0.4866942788607308,
+        "records": [
+          {
+            "id": "qa-0004-validation",
+            "category": "validation",
+            "prompt": "Why should longer Project N training use held-out validation?",
+            "expected": "Longer runs need held-out validation and best-checkpoint restore so improvements are not just training-set memorization.",
+            "generated": "What are the benefits of using held-out validation for training models in machine learning? What are the pros and cons of using held-out validation for training models in machine",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.24489795918367346,
+              "expected_token_recall": 0.3333333333333333,
+              "generated_tokens": 31,
+              "expected_tokens": 18,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.3666666666666667,
+              "repetition_3gram_rate": 0.31034482758620685,
+              "semantic_similarity": 0.49506402015686035
+            }
+          },
+          {
+            "id": "qa-0009-architecture",
+            "category": "architecture",
+            "prompt": "Why did Project N stop trying full ternary everything for now?",
+            "expected": "Full ternary everything lost too much quality; the evidence pointed to attention_gate as the useful hybrid baseline.",
+            "generated": "What are the reasons behind this decision?\n\nAs an AI assistant, I can't provide information about specific events or decisions. However, I can explain the general reasons",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13043478260869565,
+              "expected_token_recall": 0.16666666666666666,
+              "generated_tokens": 28,
+              "expected_tokens": 17,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.03703703703703709,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.257021427154541
+            }
+          },
+          {
+            "id": "qa-0014-kernels",
+            "category": "kernels",
+            "prompt": "What packed inference bug was fixed during the hybrid proof?",
+            "expected": "Packed bfloat16 inference needed activation tiles cast to float32 at the Triton dot boundary to match packed fp32 weights.",
+            "generated": "- Quora\nWhat packed inference bug was fixed during the hybrid proof?\nI'm trying to write a code that uses the hybrid proof, and I'm wondering",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.17391304347826086,
+              "expected_token_recall": 0.21052631578947367,
+              "generated_tokens": 27,
+              "expected_tokens": 19,
+              "overlap_tokens": 4,
+              "repetition_2gram_rate": 0.11538461538461542,
+              "repetition_3gram_rate": 0.040000000000000036,
+              "semantic_similarity": 0.27596598863601685
+            }
+          },
+          {
+            "id": "qa-0019-objective",
+            "category": "objective",
+            "prompt": "What does answer-only QA-SFT mask out?",
+            "expected": "It masks the question prefix and padding labels with -100 so supervised loss is computed only on answer tokens.",
+            "generated": "How does it work?\n\nAnswer only QA-SFT is a type of question answering system that is designed to answer only the questions that are asked, and it does",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2916666666666667,
+              "expected_token_recall": 0.3684210526315789,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 7,
+              "repetition_2gram_rate": 0.0357142857142857,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.37668198347091675
+            }
+          },
+          {
+            "id": "qa-0024-objective",
+            "category": "objective",
+            "prompt": "What held-out metric is the current optimization target?",
+            "expected": "The current target is held-out generation quality, measured with exact substring, token-overlap F1, and expected-token recall.",
+            "generated": "What are the possible reasons for this? What are the possible solutions? What are the possible implications for the future of the organization? What are the possible benefits and",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08333333333333333,
+              "expected_token_recall": 0.10526315789473684,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 2,
+              "repetition_2gram_rate": 0.3214285714285714,
+              "repetition_3gram_rate": 0.2222222222222222,
+              "semantic_similarity": 0.029519852250814438
+            }
+          },
+          {
+            "id": "qa-0029-data",
+            "category": "data",
+            "prompt": "What kind of corpus is qwen_eval_corpus_v1?",
+            "expected": "It is a deterministic local engineering corpus built from Project N documents and curated prompt-answer rows.",
+            "generated": "What is its main purpose? What are the key features of this corpus? What are the main topics it covers? What are the main contents of the evaluation tasks",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.13043478260869565,
+              "expected_token_recall": 0.17647058823529413,
+              "generated_tokens": 29,
+              "expected_tokens": 17,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.1785714285714286,
+              "repetition_3gram_rate": 0.11111111111111116,
+              "semantic_similarity": 0.5211936235427856
+            }
+          },
+          {
+            "id": "qa-0034-generation",
+            "category": "generation",
+            "prompt": "What does token-overlap F1 measure?",
+            "expected": "Token-overlap F1 balances generated-token precision and expected-token recall using lexical token overlap.",
+            "generated": "How does it relate to the concept of \"token\" in the context of the problem statement? What are the implications of this for the model's performance? What",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.046511627906976744,
+              "expected_token_recall": 0.06666666666666667,
+              "generated_tokens": 28,
+              "expected_tokens": 15,
+              "overlap_tokens": 1,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.5079818964004517
+            }
+          },
+          {
+            "id": "qa-0039-distillation",
+            "category": "distillation",
+            "prompt": "Why did Project N prefer cached lambda-zero distillation for the hybrid baseline?",
+            "expected": "Cached lambda-zero distillation was faster, stable, and recovered the attention_gate hybrid better than the earlier broad target attempts.",
+            "generated": "What are the key factors that influenced this decision? Additionally, what are the implications of this decision for the future of the project and the broader field of machine learning",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.12,
+              "expected_token_recall": 0.15,
+              "generated_tokens": 30,
+              "expected_tokens": 19,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.10344827586206895,
+              "repetition_3gram_rate": 0.0357142857142857,
+              "semantic_similarity": 0.17886421084403992
+            }
+          },
+          {
+            "id": "qa-0044-architecture",
+            "category": "architecture",
+            "prompt": "Why leave up_proj and down_proj full precision for now?",
+            "expected": "Prior ablations showed MLP compression was the hardest part, and leaving up_proj and down_proj full precision preserved more quality.",
+            "generated": "Or should I use a different approach to compute the output? For example, using the same input and output as the original model, but with the same number of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.08,
+              "expected_token_recall": 0.09523809523809523,
+              "generated_tokens": 29,
+              "expected_tokens": 19,
+              "overlap_tokens": 2,
+              "repetition_2gram_rate": 0.0357142857142857,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.19107139110565186
+            }
+          },
+          {
+            "id": "qa-0049-packing",
+            "category": "packing",
+            "prompt": "What does a small pack/reload loss delta mean?",
+            "expected": "A small pack/reload loss delta means serialization and packed inference are not introducing a major extra regression.",
+            "generated": "How does this affect the system? What are the implications for the user? What are the implications for the system? What are the implications for the user? What",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.043478260869565216,
+              "expected_token_recall": 0.05555555555555555,
+              "generated_tokens": 28,
+              "expected_tokens": 18,
+              "overlap_tokens": 1,
+              "repetition_2gram_rate": 0.5185185185185186,
+              "repetition_3gram_rate": 0.46153846153846156,
+              "semantic_similarity": 0.15539973974227905
+            }
+          },
+          {
+            "id": "qa-0054-vram",
+            "category": "vram",
+            "prompt": "What does optimizer_state_entries report?",
+            "expected": "optimizer_state_entries reports how many parameter states the block-cycling optimizer is currently holding.",
+            "generated": "How does it work? What are the implications for the user? What are the possible errors and how to fix them? What are the possible warnings and how to",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.09090909090909091,
+              "expected_token_recall": 0.13333333333333333,
+              "generated_tokens": 29,
+              "expected_tokens": 13,
+              "overlap_tokens": 2,
+              "repetition_2gram_rate": 0.25,
+              "repetition_3gram_rate": 0.14814814814814814,
+              "semantic_similarity": 0.14898082613945007
+            }
+          },
+          {
+            "id": "qa-0059-release",
+            "category": "release",
+            "prompt": "What has Project N already proven mechanically?",
+            "expected": "Project N has mechanically proven Qwen layer surgery, hybrid BitLinear recovery, block-cycling VRAM control, and packed reload checks under the 6GB target.",
+            "generated": "What are the key findings of the study on the effect of the new technology on the economy? What are the implications for the future of the technology? What are",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.03773584905660378,
+              "expected_token_recall": 0.043478260869565216,
+              "generated_tokens": 30,
+              "expected_tokens": 23,
+              "overlap_tokens": 1,
+              "repetition_2gram_rate": 0.2068965517241379,
+              "repetition_3gram_rate": 0.0357142857142857,
+              "semantic_similarity": 0.13521887362003326
+            }
+          },
+          {
+            "id": "nat-0008-math",
+            "category": "math",
+            "prompt": "What is the square root of 144?",
+            "expected": "The square root of 144 is 12.",
+            "generated": "What is the square root of 144? What is the square root of 144? What is the square root of 144",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.42857142857142855,
+              "expected_token_recall": 0.8571428571428571,
+              "generated_tokens": 21,
+              "expected_tokens": 7,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.65,
+              "repetition_3gram_rate": 0.631578947368421,
+              "semantic_similarity": 0.8750448226928711
+            }
+          },
+          {
+            "id": "nat-0009-math",
+            "category": "math",
+            "prompt": "How many degrees are in a right angle?",
+            "expected": "A right angle has 90 degrees.",
+            "generated": "A. 180 B. 90 C. 60 D. 30\n\nAnswer:\nTo determine how many degrees are in a",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2608695652173913,
+              "expected_token_recall": 0.5,
+              "generated_tokens": 17,
+              "expected_tokens": 6,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.5748704671859741
+            }
+          },
+          {
+            "id": "nat-0010-math",
+            "category": "math",
+            "prompt": "What is the value of pi to two decimal places?",
+            "expected": "Pi is approximately 3.14.",
+            "generated": "Also, can you explain the concept of a prime number and provide an example of a prime number? Additionally, what is the value of pi to three decimal places",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.17647058823529413,
+              "expected_token_recall": 0.6,
+              "generated_tokens": 29,
+              "expected_tokens": 5,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.1071428571428571,
+              "repetition_3gram_rate": 0.07407407407407407,
+              "semantic_similarity": 0.5175485610961914
+            }
+          },
+          {
+            "id": "nat-0011-math",
+            "category": "math",
+            "prompt": "What is 15 percent of 200?",
+            "expected": "15 percent of 200 is 30.",
+            "generated": "How to calculate it?\n\nTo calculate 15 percent of 200, you can follow these steps:\n\n1. Convert the percentage to a decimal by",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.27586206896551724,
+              "expected_token_recall": 0.6666666666666666,
+              "generated_tokens": 23,
+              "expected_tokens": 6,
+              "overlap_tokens": 4,
+              "repetition_2gram_rate": 0.045454545454545414,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.8105292320251465
+            }
+          },
+          {
+            "id": "nat-0012-math",
+            "category": "math",
+            "prompt": "What is the formula for the area of a circle?",
+            "expected": "The area of a circle is pi times the radius squared.",
+            "generated": "How is the area of a circle calculated? What is the formula for the circumference of a circle? How is the circumference of a circle calculated? What is the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.35,
+              "expected_token_recall": 0.6363636363636364,
+              "generated_tokens": 29,
+              "expected_tokens": 11,
+              "overlap_tokens": 7,
+              "repetition_2gram_rate": 0.4642857142857143,
+              "repetition_3gram_rate": 0.33333333333333337,
+              "semantic_similarity": 0.6672759652137756
+            }
+          },
+          {
+            "id": "nat-0013-geography",
+            "category": "geography",
+            "prompt": "What is the capital of France?",
+            "expected": "The capital of France is Paris.",
+            "generated": "The capital of France is Paris. The capital of France is also the capital of the European Union. The capital of France is also the capital of the United States",
+            "score": {
+              "exact_substring": true,
+              "token_overlap_f1": 0.33333333333333337,
+              "expected_token_recall": 1.0,
+              "generated_tokens": 30,
+              "expected_tokens": 6,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.5172413793103448,
+              "repetition_3gram_rate": 0.4285714285714286,
+              "semantic_similarity": 0.8530245423316956
+            }
+          },
+          {
+            "id": "nat-0014-geography",
+            "category": "geography",
+            "prompt": "What is the largest ocean on Earth?",
+            "expected": "The Pacific Ocean is the largest ocean on Earth.",
+            "generated": "The answer is...? A. the Pacific Ocean B. the Atlantic Ocean C. the Indian Ocean D. the Arctic Ocean\nAnswer:\nThe largest ocean on",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.48484848484848486,
+              "expected_token_recall": 0.8888888888888888,
+              "generated_tokens": 24,
+              "expected_tokens": 9,
+              "overlap_tokens": 8,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.7326082587242126
+            }
+          },
+          {
+            "id": "nat-0015-geography",
+            "category": "geography",
+            "prompt": "What is the longest river in the world?",
+            "expected": "The Nile River in Africa is generally considered the longest river in the world.",
+            "generated": "The longest river in the world is the Nile River. It flows through several countries in North Africa, including Egypt, Sudan, and Ethiopia. The Nile River is",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.5853658536585367,
+              "expected_token_recall": 0.8571428571428571,
+              "generated_tokens": 27,
+              "expected_tokens": 14,
+              "overlap_tokens": 12,
+              "repetition_2gram_rate": 0.07692307692307687,
+              "repetition_3gram_rate": 0.040000000000000036,
+              "semantic_similarity": 0.9225558042526245
+            }
+          },
+          {
+            "id": "nat-0016-geography",
+            "category": "geography",
+            "prompt": "On which continent is Brazil located?",
+            "expected": "Brazil is located in South America.",
+            "generated": "Also, can you explain the main features of the Brazilian government? Additionally, what is the name of the country that is located in the middle of the Atlantic Ocean",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.17142857142857143,
+              "expected_token_recall": 0.5,
+              "generated_tokens": 29,
+              "expected_tokens": 6,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.0714285714285714,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.6390030384063721
+            }
+          },
+          {
+            "id": "nat-0017-geography",
+            "category": "geography",
+            "prompt": "What is the capital of Japan?",
+            "expected": "The capital of Japan is Tokyo.",
+            "generated": "The capital of Japan is Tokyo. The capital of Japan is also known as the capital city of Japan. The capital of Japan is also known as the capital city",
+            "score": {
+              "exact_substring": true,
+              "token_overlap_f1": 0.33333333333333337,
+              "expected_token_recall": 1.0,
+              "generated_tokens": 30,
+              "expected_tokens": 6,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.5517241379310345,
+              "repetition_3gram_rate": 0.4285714285714286,
+              "semantic_similarity": 0.9019497632980347
+            }
+          },
+          {
+            "id": "nat-0018-geography",
+            "category": "geography",
+            "prompt": "What mountain range separates Europe from Asia?",
+            "expected": "The Ural Mountains traditionally mark the boundary separating Europe from Asia.",
+            "generated": "A. The Himalayas B. The Andes C. The Alps D. The Rocky Mountains\nAnswer:\nA. The Himalayas\n\nThe Himalayas form",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.19354838709677416,
+              "expected_token_recall": 0.2727272727272727,
+              "generated_tokens": 20,
+              "expected_tokens": 11,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.1578947368421053,
+              "repetition_3gram_rate": 0.05555555555555558,
+              "semantic_similarity": 0.3822610378265381
+            }
+          },
+          {
+            "id": "nat-0019-history",
+            "category": "history",
+            "prompt": "In what year did the First World War end?",
+            "expected": "The First World War ended in 1918.",
+            "generated": "Also, what is the name of the first known human to be born in the year 1900? Additionally, what is the name of the first",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.1875,
+              "expected_token_recall": 0.42857142857142855,
+              "generated_tokens": 25,
+              "expected_tokens": 7,
+              "overlap_tokens": 3,
+              "repetition_2gram_rate": 0.25,
+              "repetition_3gram_rate": 0.21739130434782605,
+              "semantic_similarity": 0.2294967770576477
+            }
+          },
+          {
+            "id": "nat-0020-history",
+            "category": "history",
+            "prompt": "Who was the first person to walk on the Moon?",
+            "expected": "Neil Armstrong was the first person to walk on the Moon, in July 1969.",
+            "generated": "The answer is...? Let's see... Well, I know that the first person to walk on the Moon was...? Wait, I think I remember that",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.4615384615384615,
+              "expected_token_recall": 0.6428571428571429,
+              "generated_tokens": 25,
+              "expected_tokens": 14,
+              "overlap_tokens": 9,
+              "repetition_2gram_rate": 0.0,
+              "repetition_3gram_rate": 0.0,
+              "semantic_similarity": 0.7425727844238281
+            }
+          },
+          {
+            "id": "nat-0021-history",
+            "category": "history",
+            "prompt": "What empire built the Colosseum in Rome?",
+            "expected": "The Roman Empire built the Colosseum, completing it around 80 AD.",
+            "generated": "Also, what is the name of the ancient city that is the capital of the Roman Empire? Additionally, what is the name of the ancient city that is the",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.2,
+              "expected_token_recall": 0.36363636363636365,
+              "generated_tokens": 29,
+              "expected_tokens": 11,
+              "overlap_tokens": 4,
+              "repetition_2gram_rate": 0.4285714285714286,
+              "repetition_3gram_rate": 0.33333333333333337,
+              "semantic_similarity": 0.5310477018356323
+            }
+          },
+          {
+            "id": "nat-0022-history",
+            "category": "history",
+            "prompt": "Which country launched the first artificial satellite?",
+            "expected": "The Soviet Union launched Sputnik 1, the first artificial satellite, in 1957.",
+            "generated": "The answer is: _____________.\nThe answer is: India.\n\n**Reasoning:**\nThe first artificial satellite launched by India was the 'Nasa'",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.4,
+              "expected_token_recall": 0.5,
+              "generated_tokens": 19,
+              "expected_tokens": 12,
+              "overlap_tokens": 6,
+              "repetition_2gram_rate": 0.11764705882352944,
+              "repetition_3gram_rate": 0.0625,
+              "semantic_similarity": 0.4859945774078369
+            }
+          },
+          {
+            "id": "nat-0023-language",
+            "category": "language",
+            "prompt": "What is the opposite of the word 'ancient'?",
+            "expected": "The opposite of ancient is modern or new.",
+            "generated": "Also, can you explain the meaning of 'ancient'? What is the meaning of 'ancient' in the context of technology? What is the meaning of",
+            "score": {
+              "exact_substring": false,
+              "token_overlap_f1": 0.25,
+              "expected_token_recall": 0.5,
+              "generated_tokens": 24,
+              "expected_tokens": 8,
+              "overlap_tokens": 4,
+              "repetition_2gram_rate": 0.30434782608695654,
+              "repetition_3gram_rate": 0.2272727272727273,
+              "semantic_similarity": 0.48869264125823975
+            }
+          }
+        ]
+      },
+      "load_seconds": 3.1262161000049673,
+      "peak_allocated_mb": 1345.97021484375,
+      "peak_reserved_mb": 1634.0,
+      "memory": {
+        "allocated_mb": 998.0009765625,
+        "reserved_mb": 1634.0,
+        "peak_allocated_mb": 1345.97021484375,
+        "peak_reserved_mb": 1634.0
+      }
+    }
+  ],
+  "summary": {
+    "successful": 2,
+    "failed": 0,
+    "best_generation": {
+      "name": "full-bfloat16",
+      "score": 0.7877446169011573
+    },
+    "lowest_peak_mb": {
+      "name": "full-bfloat16",
+      "peak_allocated_mb": 1273.14599609375
+    }
+  }
+}
