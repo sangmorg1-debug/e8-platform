@@ -320,6 +320,8 @@ def run_adapter_smoke(args) -> dict[str, object]:
         target_modules=target_modules,
         use_checkpoint=args.use_checkpoint,
         scaling_mode=args.scaling_mode,
+        exclude_start_layers=args.exclude_start_layers,
+        exclude_end_layers=args.exclude_end_layers,
     )
     set_bitlinear_lambda(model, 0.0)
     reference = evaluate_text_loss(model, eval_batches)
@@ -331,6 +333,8 @@ def run_adapter_smoke(args) -> dict[str, object]:
         target_modules=target_modules,
         rank=args.adapter_rank,
         alpha=args.adapter_alpha,
+        exclude_start_layers=args.exclude_start_layers,
+        exclude_end_layers=args.exclude_end_layers,
     )
     trainable_tensors = freeze_non_adapter_parameters(model)
     adapter_params = collect_low_rank_adapter_parameters(model)
@@ -478,6 +482,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seq-len", type=int, default=64)
     parser.add_argument("--train-batches", type=int, default=24)
     parser.add_argument("--eval-batches", type=int, default=8)
+    parser.add_argument("--exclude-start-layers", type=int, default=0,
+                        help="Number of starting decoder layers to leave unquantized (full precision).")
+    parser.add_argument("--exclude-end-layers", type=int, default=0,
+                        help="Number of ending decoder layers to leave unquantized (full precision).")
     parser.add_argument("--adapter-rank", type=int, default=4)
     parser.add_argument("--adapter-alpha", type=float, default=8.0)
     parser.add_argument("--adapter-lr", type=float, default=0.0005)

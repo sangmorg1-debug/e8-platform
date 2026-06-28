@@ -1,0 +1,92 @@
+import torch
+import torch.nn as nn
+from neuro_symbolic import (
+    BitLinear,
+    LowRankAdapter,
+    swap_linear_to_bitlinear,
+    add_low_rank_adapters,
+)
+from tests.test_qwen_vram_smoke import TinyQwen
+
+
+class MockBufferOnlyModule(nn.Module):
+    """Mock module that behaves like FusedPacked2BitLinear (no parameters, only buffers)."""
+    def __init__(self, in_features=8, out_features=8):
+        super().__init__()
+        self.in_features = in_features
+        self.out_features = out_features
+        self.register_buffer("w_packed", torch.zeros(16, dtype=torch.uint8))
+        self.register_buffer("gamma", torch.tensor(1.0, dtype=torch.float32))
+
+
+def test_boundary_isolation_layer_exclusion():
+    # Model has 4 layers (0, 1, 2, 3)
+    model = TinyQwen(hidden_size=8, layers=4)
+
+    # Exclude layer 0 and layer 3
+    swapped = swap_linear_to_bitlinear(
+        model,
+        exclude_start_layers=1,
+        exclude_end_layers=1,
+    )
+
+    # Total targets per layer in TinyQwen: 4 (attention) + 3 (mlp) = 7
+    assert swapped == 2 * 7  # 14 modules swapped (layers 1 and 2 only)
+
+    # Verify layer 0 and 3 are completely untouched (full-precision nn.Linear)
+    for layer_idx in [0, 3]:
+        layer = model.model.layers[layer_idx]
+        for name, module in layer.named_modules():
+            if name and not "." in name:  # first-level children like self_attn, mlp
+                for child in module.modules():
+                    assert not isinstance(child, BitLinear), f"Layer {layer_idx} should not be swapped"
+
+    # Verify layers 1 and 2 are swapped
+    for layer_idx in [1, 2]:
+        layer = model.model.layers[layer_idx]
+        has_bitlinear = False
+        for child in layer.modules():
+            if isinstance(child, BitLinear):
+                has_bitlinear = True
+        assert has_bitlinear, f"Layer {layer_idx} should have BitLinear modules"
+
+
+def test_boundary_isolation_adapter_exclusion():
+    # Model has 4 layers (0, 1, 2, 3)
+    model = TinyQwen(hidden_size=8, layers=4)
+
+    # Swap intermediate layers
+    swap_linear_to_bitlinear(model, exclude_start_layers=1, exclude_end_layers=1)
+
+    # Add adapters with exclusions (exclude 0 and 3)
+    wrapped = add_low_rank_adapters(
+        model,
+        exclude_start_layers=1,
+        exclude_end_layers=1,
+        rank=4,
+    )
+    assert wrapped == 2 * 7  # 14 adapters added
+
+    # Verify adapters are only present on layers 1 and 2
+    for layer_idx in [0, 3]:
+        layer = model.model.layers[layer_idx]
+        for child in layer.modules():
+            assert not isinstance(child, LowRankAdapter)
+
+    for layer_idx in [1, 2]:
+        layer = model.model.layers[layer_idx]
+        has_adapter = False
+        for child in layer.modules():
+            if isinstance(child, LowRankAdapter):
+                has_adapter = True
+        assert has_adapter
+
+
+def test_low_rank_adapter_device_dtype_fallback():
+    # Test wrapping a module with only buffers (no parameters)
+    base = MockBufferOnlyModule()
+    
+    # Should not crash and should correctly read dtype/device from buffers
+    adapter = LowRankAdapter(base, rank=2)
+    assert adapter.lora_a.weight.dtype == torch.float32
+    assert adapter.lora_a.weight.device == base.gamma.device

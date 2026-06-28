@@ -44,8 +44,23 @@ class LowRankAdapter(nn.Module):
         self.scaling = self.alpha / self.rank
         in_features = int(getattr(base, "in_features"))
         out_features = int(getattr(base, "out_features"))
-        dtype = next(base.parameters()).dtype
-        device = next(base.parameters()).device
+
+        # Determine device and dtype safely from parameters or buffers
+        params = list(base.parameters())
+        if params:
+            dtype = params[0].dtype
+            device = params[0].device
+        else:
+            # Find first buffer that has a valid floating point or complex dtype
+            floating_buffers = [buf for buf in base.buffers() if buf.dtype.is_floating_point or buf.dtype.is_complex]
+            if floating_buffers:
+                dtype = floating_buffers[0].dtype
+                device = floating_buffers[0].device
+            else:
+                all_buffers = list(base.buffers())
+                device = all_buffers[0].device if all_buffers else torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+                dtype = torch.bfloat16
+
         self.lora_a = nn.Linear(in_features, self.rank, bias=False).to(device=device, dtype=dtype)
         self.lora_b = nn.Linear(self.rank, out_features, bias=False).to(device=device, dtype=dtype)
         nn.init.kaiming_uniform_(self.lora_a.weight, a=5**0.5)
@@ -55,6 +70,17 @@ class LowRankAdapter(nn.Module):
         return self.base(x) + (self.lora_b(self.lora_a(x)) * self.scaling)
 
 
+def get_target_decoder_layers(model: nn.Module, exclude_start_layers: int = 0, exclude_end_layers: int = 0) -> list[nn.Module]:
+    """Helper to collect decoder layers, skipping excluded ones at boundary."""
+    try:
+        layers = list(_find_decoder_layers(model))
+    except ValueError:
+        return []
+
+    end_idx = len(layers) - exclude_end_layers
+    return layers[exclude_start_layers:end_idx]
+
+
 def swap_linear_to_bitlinear(
     model: nn.Module,
     target_modules: Iterable[str] = QWEN3_BITLINEAR_TARGETS,
@@ -62,6 +88,8 @@ def swap_linear_to_bitlinear(
     apply_rmsnorm: bool = False,
     use_checkpoint: bool = False,
     scaling_mode: str = "mean",
+    exclude_start_layers: int = 0,
+    exclude_end_layers: int = 0,
 ) -> int:
     """Replace selected HuggingFace-style ``nn.Linear`` children with ``BitLinear``.
 
@@ -76,7 +104,17 @@ def swap_linear_to_bitlinear(
     targets = set(target_modules)
     swapped = 0
 
+    target_layers = get_target_decoder_layers(model, exclude_start_layers, exclude_end_layers)
+    if target_layers:
+        target_submodules = set()
+        for layer in target_layers:
+            target_submodules.update(layer.modules())
+    else:
+        target_submodules = set(model.modules())
+
     for parent in model.modules():
+        if parent not in target_submodules:
+            continue
         for child_name, child in list(parent.named_children()):
             if child_name not in targets or not isinstance(child, nn.Linear):
                 continue
@@ -107,17 +145,30 @@ def add_low_rank_adapters(
     *,
     rank: int = 4,
     alpha: float = 8.0,
+    exclude_start_layers: int = 0,
+    exclude_end_layers: int = 0,
 ) -> int:
     """Wrap selected Linear-like children with trainable low-rank adapters."""
-
     targets = set(target_modules)
     wrapped = 0
+
+    target_layers = get_target_decoder_layers(model, exclude_start_layers, exclude_end_layers)
+    if target_layers:
+        target_submodules = set()
+        for layer in target_layers:
+            target_submodules.update(layer.modules())
+    else:
+        target_submodules = set(model.modules())
+
     for parent in model.modules():
+        if parent not in target_submodules:
+            continue
         for child_name, child in list(parent.named_children()):
             if child_name not in targets or isinstance(child, LowRankAdapter):
                 continue
-            if not isinstance(child, (nn.Linear, BitLinear)):
+            if not (hasattr(child, "in_features") and hasattr(child, "out_features")):
                 continue
+
             setattr(parent, child_name, LowRankAdapter(child, rank=rank, alpha=alpha))
             wrapped += 1
     return wrapped
