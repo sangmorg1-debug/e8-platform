@@ -5,6 +5,8 @@ from neuro_symbolic import (
     LowRankAdapter,
     swap_linear_to_bitlinear,
     add_low_rank_adapters,
+    save_adapter_state,
+    load_adapter_state,
 )
 from tests.test_qwen_vram_smoke import TinyQwen
 
@@ -136,3 +138,27 @@ def test_low_rank_adapter_device_dtype_fallback():
     adapter = LowRankAdapter(base, rank=2)
     assert adapter.lora_a.weight.dtype == torch.float32
     assert adapter.lora_a.weight.device == base.gamma.device
+
+
+def test_adapter_save_reload_with_boundary_isolation():
+    import tempfile
+    from pathlib import Path
+    
+    model = TinyQwen(hidden_size=8, layers=4)
+    swap_linear_to_bitlinear(model, exclude_start_layers=1, exclude_end_layers=1)
+    add_low_rank_adapters(model, exclude_start_layers=1, exclude_end_layers=1, rank=4)
+    
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "adapters.pt"
+        save_result = save_adapter_state(model, path)
+        
+        # Create fresh model with same exclusions and load
+        fresh = TinyQwen(hidden_size=8, layers=4)
+        swap_linear_to_bitlinear(fresh, exclude_start_layers=1, exclude_end_layers=1)
+        add_low_rank_adapters(fresh, exclude_start_layers=1, exclude_end_layers=1, rank=4)
+        
+        load_result = load_adapter_state(fresh, path)
+        
+    assert save_result["adapter_count"] == 14
+    assert load_result["adapter_count"] == 14
+

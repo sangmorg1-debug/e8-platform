@@ -398,6 +398,8 @@ def run_adapter_smoke(args) -> dict[str, object]:
             target_modules=target_modules,
             use_checkpoint=args.use_checkpoint,
             scaling_mode=args.scaling_mode,
+            exclude_start_layers=args.exclude_start_layers,
+            exclude_end_layers=args.exclude_end_layers,
         )
         set_bitlinear_lambda(fresh_model, 1.0)
         add_low_rank_adapters(
@@ -405,6 +407,8 @@ def run_adapter_smoke(args) -> dict[str, object]:
             target_modules=target_modules,
             rank=args.adapter_rank,
             alpha=args.adapter_alpha,
+            exclude_start_layers=args.exclude_start_layers,
+            exclude_end_layers=args.exclude_end_layers,
         )
         load_result = load_adapter_state(fresh_model, save_path)
         set_bitlinear_lambda(fresh_model, 1.0)
