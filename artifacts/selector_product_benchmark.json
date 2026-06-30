@@ -1,0 +1,153 @@
+{
+  "mode": "selector-product-benchmark",
+  "top_k": 3,
+  "summary": {
+    "datasets": 3,
+    "rows": 12
+  },
+  "rows": [
+    {
+      "dataset": "dbpedia-14",
+      "method": "tfidf-logreg",
+      "validation_top1": 0.9314285714285714,
+      "validation_top3": 0.9885714285714285,
+      "test_top1": 0.8942857142857142,
+      "test_top3": 0.9714285714285714,
+      "peak_allocated_mb": null,
+      "latency_test_seconds": 0.05698870000196621,
+      "source": "computed"
+    },
+    {
+      "dataset": "dbpedia-14",
+      "method": "minilm-logreg:sentence-transformers/all-MiniLM-L6-v2",
+      "validation_top1": 0.94,
+      "validation_top3": 0.9971428571428571,
+      "test_top1": 0.8471428571428572,
+      "test_top3": 0.9928571428571429,
+      "peak_allocated_mb": null,
+      "latency_test_seconds": 0.006239600013941526,
+      "source": "computed"
+    },
+    {
+      "dataset": "dbpedia-14",
+      "method": "compressed-qwen-selector",
+      "validation_top1": 0.8771428571428571,
+      "validation_top3": 0.96,
+      "test_top1": 0.7757142857142857,
+      "test_top3": 0.9257142857142857,
+      "peak_allocated_mb": 2368.638671875,
+      "source": "E:\\N\\.worktrees\\qwen-small-first-release-gate\\artifacts\\production_constrained_selector_dbpedia_14.json"
+    },
+    {
+      "dataset": "dbpedia-14",
+      "method": "nf4-qwen-selector",
+      "validation_top1": null,
+      "validation_top3": null,
+      "test_top1": null,
+      "test_top3": null,
+      "peak_allocated_mb": null,
+      "source": "not_evaluated"
+    },
+    {
+      "dataset": "emotion",
+      "method": "tfidf-logreg",
+      "validation_top1": 0.514,
+      "validation_top3": 0.845,
+      "test_top1": 0.506,
+      "test_top3": 0.85,
+      "peak_allocated_mb": null,
+      "latency_test_seconds": 0.01818100002128631,
+      "source": "computed"
+    },
+    {
+      "dataset": "emotion",
+      "method": "minilm-logreg:sentence-transformers/all-MiniLM-L6-v2",
+      "validation_top1": 0.557,
+      "validation_top3": 0.9005,
+      "test_top1": 0.56,
+      "test_top3": 0.904,
+      "peak_allocated_mb": null,
+      "latency_test_seconds": 0.0020173999946564436,
+      "source": "computed"
+    },
+    {
+      "dataset": "emotion",
+      "method": "compressed-qwen-selector",
+      "validation_top1": 0.4065,
+      "validation_top3": 0.763,
+      "test_top1": 0.392,
+      "test_top3": 0.758,
+      "peak_allocated_mb": 2368.638671875,
+      "source": "E:\\N\\.worktrees\\qwen-small-first-release-gate\\artifacts\\production_constrained_selector_emotion.json"
+    },
+    {
+      "dataset": "emotion",
+      "method": "nf4-qwen-selector",
+      "validation_top1": null,
+      "validation_top3": null,
+      "test_top1": null,
+      "test_top3": null,
+      "peak_allocated_mb": null,
+      "source": "not_evaluated"
+    },
+    {
+      "dataset": "rotten-tomatoes",
+      "method": "tfidf-logreg",
+      "validation_top1": 0.6782363977485929,
+      "validation_top3": 1.0,
+      "test_top1": 0.688,
+      "test_top3": 1.0,
+      "peak_allocated_mb": null,
+      "latency_test_seconds": 0.013611899979878217,
+      "source": "computed"
+    },
+    {
+      "dataset": "rotten-tomatoes",
+      "method": "minilm-logreg:sentence-transformers/all-MiniLM-L6-v2",
+      "validation_top1": 0.7701688555347092,
+      "validation_top3": 1.0,
+      "test_top1": 0.746,
+      "test_top3": 1.0,
+      "peak_allocated_mb": null,
+      "latency_test_seconds": 0.002251400030218065,
+      "source": "computed"
+    },
+    {
+      "dataset": "rotten-tomatoes",
+      "method": "compressed-qwen-selector",
+      "validation_top1": 0.800187617260788,
+      "validation_top3": 1.0,
+      "test_top1": 0.75,
+      "test_top3": 1.0,
+      "peak_allocated_mb": 2368.638671875,
+      "source": "E:\\N\\.worktrees\\qwen-small-first-release-gate\\artifacts\\production_constrained_selector_rotten_tomatoes.json"
+    },
+    {
+      "dataset": "rotten-tomatoes",
+      "method": "nf4-qwen-selector",
+      "validation_top1": null,
+      "validation_top3": null,
+      "test_top1": null,
+      "test_top3": null,
+      "peak_allocated_mb": null,
+      "source": "not_evaluated"
+    }
+  ],
+  "split_counts": {
+    "emotion": {
+      "train": 1500,
+      "validation": 2000,
+      "test": 500
+    },
+    "rotten-tomatoes": {
+      "train": 1000,
+      "validation": 1066,
+      "test": 500
+    },
+    "dbpedia-14": {
+      "train": 2100,
+      "validation": 350,
+      "test": 700
+    }
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "mode": "selector-release-gate",
+  "config": {
+    "max_nf4_top1_gap": 0.05,
+    "max_minilm_top1_gap": 0.2,
+    "min_top_k": 0.75,
+    "max_vram_mb": 6144.0
+  },
+  "passed": true,
+  "datasets": {
+    "dbpedia-14": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "compressed_row_present",
+          "passed": true,
+          "detail": "compressed-qwen-selector row is evaluated"
+        },
+        {
+          "name": "nf4_top1_gap",
+          "passed": true,
+          "detail": "nf4-qwen-selector row is not evaluated (skipped)"
+        },
+        {
+          "name": "minilm_top1_gap",
+          "passed": true,
+          "detail": "compressed top-1 is within configured MiniLM gap",
+          "value": 0.071429,
+          "threshold": 0.2
+        },
+        {
+          "name": "compressed_test_top_k",
+          "passed": true,
+          "detail": "compressed top-k accuracy meets floor",
+          "value": 0.925714,
+          "threshold": 0.75
+        },
+        {
+          "name": "compressed_peak_vram_mb",
+          "passed": true,
+          "detail": "compressed peak VRAM is within budget",
+          "value": 2368.638672,
+          "threshold": 6144.0
+        }
+      ]
+    },
+    "emotion": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "compressed_row_present",
+          "passed": true,
+          "detail": "compressed-qwen-selector row is evaluated"
+        },
+        {
+          "name": "nf4_top1_gap",
+          "passed": true,
+          "detail": "nf4-qwen-selector row is not evaluated (skipped)"
+        },
+        {
+          "name": "minilm_top1_gap",
+          "passed": true,
+          "detail": "compressed top-1 is within configured MiniLM gap",
+          "value": 0.168,
+          "threshold": 0.2
+        },
+        {
+          "name": "compressed_test_top_k",
+          "passed": true,
+          "detail": "compressed top-k accuracy meets floor",
+          "value": 0.758,
+          "threshold": 0.75
+        },
+        {
+          "name": "compressed_peak_vram_mb",
+          "passed": true,
+          "detail": "compressed peak VRAM is within budget",
+          "value": 2368.638672,
+          "threshold": 6144.0
+        }
+      ]
+    },
+    "rotten-tomatoes": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "compressed_row_present",
+          "passed": true,
+          "detail": "compressed-qwen-selector row is evaluated"
+        },
+        {
+          "name": "nf4_top1_gap",
+          "passed": true,
+          "detail": "nf4-qwen-selector row is not evaluated (skipped)"
+        },
+        {
+          "name": "minilm_top1_gap",
+          "passed": true,
+          "detail": "compressed top-1 is within configured MiniLM gap",
+          "value": -0.004,
+          "threshold": 0.2
+        },
+        {
+          "name": "compressed_test_top_k",
+          "passed": true,
+          "detail": "compressed top-k accuracy meets floor",
+          "value": 1.0,
+          "threshold": 0.75
+        },
+        {
+          "name": "compressed_peak_vram_mb",
+          "passed": true,
+          "detail": "compressed peak VRAM is within budget",
+          "value": 2368.638672,
+          "threshold": 6144.0
+        }
+      ]
+    }
+  }
+}
