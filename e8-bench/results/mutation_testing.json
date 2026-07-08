@@ -1,0 +1,98 @@
+{
+  "results": {
+    "regex_literal": {
+      "total_mutants": 13,
+      "killed": 11,
+      "survived": 2,
+      "mutation_score": 0.8462,
+      "oracle_sequence_count": 3,
+      "survived_mutants": [
+        "flip_accepting[state=1]",
+        "flip_accepting[state=2]"
+      ]
+    },
+    "regex_alt": {
+      "total_mutants": 13,
+      "killed": 12,
+      "survived": 1,
+      "mutation_score": 0.9231,
+      "oracle_sequence_count": 4,
+      "survived_mutants": [
+        "retarget_transition[0->2 => 1]"
+      ]
+    },
+    "regex_plus": {
+      "total_mutants": 11,
+      "killed": 9,
+      "survived": 2,
+      "mutation_score": 0.8182,
+      "oracle_sequence_count": 5,
+      "survived_mutants": [
+        "flip_accepting[state=1]",
+        "retarget_transition[0->1 => 2]"
+      ]
+    },
+    "regex_star_class": {
+      "total_mutants": 17,
+      "killed": 11,
+      "survived": 6,
+      "mutation_score": 0.6471,
+      "oracle_sequence_count": 8,
+      "survived_mutants": [
+        "retarget_transition[0->1 => 0]",
+        "retarget_transition[0->1 => 0]",
+        "retarget_transition[0->1 => 0]",
+        "retarget_transition[1->1 => 0]",
+        "retarget_transition[1->1 => 0]",
+        "retarget_transition[1->1 => 0]"
+      ]
+    },
+    "json_schema_object": {
+      "total_mutants": 311,
+      "killed": 274,
+      "survived": 37,
+      "mutation_score": 0.881,
+      "oracle_sequence_count": 107,
+      "survived_mutants": [
+        "flip_accepting[state=1]",
+        "flip_accepting[state=2]",
+        "flip_accepting[state=3]",
+        "flip_accepting[state=4]",
+        "flip_accepting[state=5]",
+        "flip_accepting[state=6]",
+        "flip_accepting[state=7]",
+        "flip_accepting[state=8]",
+        "flip_accepting[state=9]",
+        "flip_accepting[state=10]",
+        "flip_accepting[state=11]",
+        "flip_accepting[state=12]",
+        "flip_accepting[state=13]",
+        "flip_accepting[state=14]",
+        "flip_accepting[state=15]",
+        "flip_accepting[state=16]",
+        "flip_accepting[state=17]",
+        "flip_accepting[state=18]",
+        "flip_accepting[state=19]",
+        "flip_accepting[state=20]",
+        "flip_accepting[state=21]",
+        "flip_accepting[state=22]",
+        "flip_accepting[state=23]",
+        "flip_accepting[state=24]",
+        "flip_accepting[state=25]",
+        "flip_accepting[state=26]",
+        "flip_accepting[state=27]",
+        "flip_accepting[state=28]",
+        "retarget_transition[5->7 => 8]",
+        "retarget_transition[6->7 => 8]",
+        "retarget_transition[7->8 => 7]",
+        "retarget_transition[7->8 => 7]",
+        "retarget_transition[24->25 => 26]",
+        "retarget_transition[25->26 => 24]",
+        "retarget_transition[26->27 => 28]",
+        "retarget_transition[27->27 => 28]",
+        "retarget_transition[27->27 => 28]"
+      ]
+    }
+  },
+  "notes": "IR/behavioral mutation testing (not source-code mutation testing -- see e8_cli/mutation_tester.py docstring for scope). Mutants: remove_transition, flip_accepting, retarget_transition, shrink_mask. A mutant survives if no oracle sequence (coverage-guided walks through every transition, plus the empty sequence and a handful of corrupted variants) changes accept/reject outcome. Some survivors are genuine equivalent mutants (e.g. flipping is_accepting on a non-terminal intermediate state that no oracle sequence ends on cannot change any whole-sequence verdict) rather than harness gaps."
+}

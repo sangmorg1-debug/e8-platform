@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ConstraintAutomatonIR",
+  "description": "Standardized intermediate representation for E8 constraint state machines",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "states": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "is_accepting": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "is_accepting"]
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from_state": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "equivalence_class_id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "to_state": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["from_state", "equivalence_class_id", "to_state"]
+      }
+    },
+    "masks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "equivalence_class_id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "allowed_token_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "required": ["equivalence_class_id", "allowed_token_ids"]
+      }
+    },
+    "annotations": {
+      "type": "object",
+      "description": "Extension block for optimizer passes to attach metadata, pass provenance, and debug traces",
+      "additionalProperties": true
+    }
+  },
+  "required": ["version", "states", "transitions", "masks"]
+}

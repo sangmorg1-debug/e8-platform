@@ -1,0 +1,21 @@
+{
+  "verification": "stable",
+  "streaming": "stable",
+  "cpp_export": "stable",
+  "rust_export": "stable",
+  "ts_export": "stable",
+  "wasm_export": "planned",
+  "onnx_export": "planned",
+  "fuzzing": "stable",
+  "pipeline_fuzzing": "stable",
+  "mutation_testing": "beta",
+  "reference_oracle": "stable",
+  "backend_equivalence_testing": "stable",
+  "typed_error_hierarchy": "stable",
+  "requirement_traceability": "beta",
+  "hash_seed_determinism": "stable",
+  "cross_platform_determinism": "unverified",
+  "gpu_execution": "beta",
+  "tokenizer_integration": "beta",
+  "llm_serving_integration": "beta"
+}

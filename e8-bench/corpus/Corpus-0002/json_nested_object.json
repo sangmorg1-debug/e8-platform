@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {"type": "string"},
+    "address": {
+      "type": "object",
+      "properties": {
+        "city": {"type": "string"},
+        "zip": {"type": "integer"}
+      }
+    },
+    "active": {"type": "boolean"}
+  }
+}

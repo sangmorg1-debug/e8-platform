@@ -1,0 +1,10 @@
+{
+  "element": "person",
+  "type": "object",
+  "attributes": {"id": "integer"},
+  "children": {
+    "name": {"type": "string"},
+    "age": {"type": "integer"},
+    "active": {"type": "boolean"}
+  }
+}

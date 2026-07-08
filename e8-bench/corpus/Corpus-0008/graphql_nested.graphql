@@ -1,0 +1,1 @@
+{"fields": {"name": {"type": "scalar"}, "address": {"type": "object", "fields": {"city": {"type": "scalar"}, "zip": {"type": "scalar"}}}}}

@@ -1,0 +1,22 @@
+{
+  "corpus_id": "Corpus-0006",
+  "release": "2026.6",
+  "frozen": true,
+  "description": "EBNF frontend fixtures (Phase IV frontend breadth): non-terminal reuse (digit referenced by both sign-absence and repetition), and repeated grouped alternation. Frozen: entries and golden hashes never change -- a behavior change requires a new corpus ID.",
+  "entries": [
+    {
+      "name": "ebnf_number",
+      "file": "ebnf_number.ebnf",
+      "type": "ebnf",
+      "ebnf_start_rule": "number",
+      "golden_sha256": "49209c08f3ee3590a570f705af8524c8110f306914e93dd1bddb665def3e4d99"
+    },
+    {
+      "name": "ebnf_word",
+      "file": "ebnf_word.ebnf",
+      "type": "ebnf",
+      "ebnf_start_rule": "word",
+      "golden_sha256": "8de35bb50d0d5215020ccb08331f2668bac707dca1b90473215ac616100793fa"
+    }
+  ]
+}

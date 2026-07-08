@@ -1,0 +1,331 @@
+{
+  "model": "Qwen/Qwen1.5-0.5B",
+  "device": "cuda",
+  "pattern": "\\(\\d\\d\\d\\) \\d\\d\\d-\\d\\d\\d\\d",
+  "prompt": "Phone number:",
+  "max_new_tokens": 20,
+  "repeats": 5,
+  "xgrammar_version": "unknown",
+  "batches": [
+    {
+      "batch_size": 1,
+      "systems": {
+        "e8_platform": {
+          "avg_seconds_per_call": 0.7224972599942703,
+          "aggregate_tokens_per_second": 27.681765879857604,
+          "all_times_seconds": [
+            0.7343018999963533,
+            0.7110963000159245,
+            0.7230471999791916,
+            0.739062999986345,
+            0.704977899993537
+          ],
+          "sample_output": "(039) 202-2222",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 1,
+          "num_rows_total": 1
+        },
+        "outlines_core": {
+          "avg_seconds_per_call": 0.721208139997907,
+          "aggregate_tokens_per_second": 27.73124551819124,
+          "all_times_seconds": [
+            0.7258417999837548,
+            0.7319507999927737,
+            0.7075706000032369,
+            0.7132398000103422,
+            0.7274376999994274
+          ],
+          "sample_output": "(039) 202-2222",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 1,
+          "num_rows_total": 1
+        },
+        "outlines_llguidance": {
+          "avg_seconds_per_call": 0.7211755600001197,
+          "aggregate_tokens_per_second": 27.732498311502237,
+          "all_times_seconds": [
+            0.7314905000093859,
+            0.734138100000564,
+            0.7108124000078533,
+            0.7084630999888759,
+            0.7209736999939196
+          ],
+          "sample_output": "(039) 202-2222",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 1,
+          "num_rows_total": 1
+        },
+        "xgrammar": {
+          "avg_seconds_per_call": 0.7079008000029716,
+          "aggregate_tokens_per_second": 28.252546119337687,
+          "all_times_seconds": [
+            0.7279515000118408,
+            0.6903195999911986,
+            0.7039159999985714,
+            0.7052961000008509,
+            0.7120208000123966
+          ],
+          "sample_output": "(039) 202-2222",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 1,
+          "num_rows_total": 1
+        },
+        "unconstrained_baseline": {
+          "avg_seconds_per_call": 0.9380738199979533,
+          "aggregate_tokens_per_second": 21.320283727823934,
+          "all_times_seconds": [
+            0.9322002000117209,
+            0.9314283999847248,
+            0.9335253000026569,
+            0.9348392999963835,
+            0.9583758999942802
+          ],
+          "sample_output": " 021 966 1000\nURL:.\nDescription\nWe",
+          "all_rows_match_pattern": false,
+          "num_rows_matching": 0,
+          "num_rows_total": 1
+        }
+      }
+    },
+    {
+      "batch_size": 4,
+      "systems": {
+        "e8_platform": {
+          "avg_seconds_per_call": 0.7133089600072708,
+          "aggregate_tokens_per_second": 112.15336479046128,
+          "all_times_seconds": [
+            0.7272825000109151,
+            0.7419261000177357,
+            0.6945558000006713,
+            0.7186908000148833,
+            0.6840895999921486
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 4,
+          "num_rows_total": 4
+        },
+        "outlines_core": {
+          "avg_seconds_per_call": 0.7378018999937922,
+          "aggregate_tokens_per_second": 108.43018973070293,
+          "all_times_seconds": [
+            0.7570180999755394,
+            0.7433676999935415,
+            0.7235175000096206,
+            0.720789099985268,
+            0.7443171000049915
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 4,
+          "num_rows_total": 4
+        },
+        "outlines_llguidance": {
+          "avg_seconds_per_call": 0.7453089000016917,
+          "aggregate_tokens_per_second": 107.3380446682153,
+          "all_times_seconds": [
+            0.7336775000148918,
+            0.7476242999837268,
+            0.746611100010341,
+            0.7590579999960028,
+            0.7395736000034958
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 4,
+          "num_rows_total": 4
+        },
+        "xgrammar": {
+          "avg_seconds_per_call": 0.74035537999589,
+          "aggregate_tokens_per_second": 108.05621484164013,
+          "all_times_seconds": [
+            0.7537523999926634,
+            0.7177056999935303,
+            0.7418394999986049,
+            0.7834767999884207,
+            0.7050025000062305
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 4,
+          "num_rows_total": 4
+        },
+        "unconstrained_baseline": {
+          "avg_seconds_per_call": 0.932127220008988,
+          "aggregate_tokens_per_second": 85.82519454718704,
+          "all_times_seconds": [
+            0.9347927000198979,
+            0.9170125000237022,
+            0.9115799000137486,
+            0.9640381999779493,
+            0.9332128000096418
+          ],
+          "sample_output": " 021 966 1000\nURL:.\nDescription\nWe",
+          "all_rows_match_pattern": false,
+          "num_rows_matching": 0,
+          "num_rows_total": 4
+        }
+      }
+    },
+    {
+      "batch_size": 16,
+      "systems": {
+        "e8_platform": {
+          "avg_seconds_per_call": 0.7671623800008092,
+          "aggregate_tokens_per_second": 417.1216007746137,
+          "all_times_seconds": [
+            0.7554138000123203,
+            0.7759843999810982,
+            0.7806640000198968,
+            0.7584277999994811,
+            0.7653218999912497
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 16,
+          "num_rows_total": 16
+        },
+        "outlines_core": {
+          "avg_seconds_per_call": 0.837709659995744,
+          "aggregate_tokens_per_second": 381.9939237678431,
+          "all_times_seconds": [
+            0.8464727000100538,
+            0.8571630999795161,
+            0.8235816000087652,
+            0.8225984000018798,
+            0.8387324999785051
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 16,
+          "num_rows_total": 16
+        },
+        "outlines_llguidance": {
+          "avg_seconds_per_call": 0.9316550800052937,
+          "aggregate_tokens_per_second": 343.4747546250504,
+          "all_times_seconds": [
+            0.9376196000084747,
+            0.9444973999925423,
+            0.9058265000057872,
+            0.94726260000607,
+            0.9230693000135943
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 16,
+          "num_rows_total": 16
+        },
+        "xgrammar": {
+          "avg_seconds_per_call": 0.7858290200063494,
+          "aggregate_tokens_per_second": 407.213263767498,
+          "all_times_seconds": [
+            0.7915466999984346,
+            0.791984900017269,
+            0.7651923000230454,
+            0.7533789000008255,
+            0.827042299992172
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 16,
+          "num_rows_total": 16
+        },
+        "unconstrained_baseline": {
+          "avg_seconds_per_call": 1.0444901199953165,
+          "aggregate_tokens_per_second": 306.36958059635344,
+          "all_times_seconds": [
+            1.2326610000163782,
+            1.0255248999746982,
+            0.9832300000125542,
+            1.0012048999778926,
+            0.9798297999950591
+          ],
+          "sample_output": " 021 966 1000\nURL:.\nDescription\nWe",
+          "all_rows_match_pattern": false,
+          "num_rows_matching": 0,
+          "num_rows_total": 16
+        }
+      }
+    },
+    {
+      "batch_size": 32,
+      "systems": {
+        "e8_platform": {
+          "avg_seconds_per_call": 1.3295801799977198,
+          "aggregate_tokens_per_second": 481.35494919990276,
+          "all_times_seconds": [
+            1.3281879000132903,
+            1.323505499982275,
+            1.3320861000102013,
+            1.3382607999956235,
+            1.3258605999872088
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 32,
+          "num_rows_total": 32
+        },
+        "outlines_core": {
+          "avg_seconds_per_call": 1.4882925599929877,
+          "aggregate_tokens_per_second": 430.0229788174278,
+          "all_times_seconds": [
+            1.5081304999766871,
+            1.478764700004831,
+            1.4719921000069007,
+            1.49283779997495,
+            1.4897377000015695
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 32,
+          "num_rows_total": 32
+        },
+        "outlines_llguidance": {
+          "avg_seconds_per_call": 1.756637720001163,
+          "aggregate_tokens_per_second": 364.33237924526424,
+          "all_times_seconds": [
+            1.8718132999783847,
+            1.7380632999993395,
+            1.7243088000104763,
+            1.7272667000070214,
+            1.7217365000105929
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 32,
+          "num_rows_total": 32
+        },
+        "xgrammar": {
+          "avg_seconds_per_call": 1.3526724000053947,
+          "aggregate_tokens_per_second": 473.1374721606263,
+          "all_times_seconds": [
+            1.3557273000187706,
+            1.3510707000095863,
+            1.3520551999972668,
+            1.3527192999899853,
+            1.351789500011364
+          ],
+          "sample_output": "(039) 202-2433",
+          "all_rows_match_pattern": true,
+          "num_rows_matching": 32,
+          "num_rows_total": 32
+        },
+        "unconstrained_baseline": {
+          "avg_seconds_per_call": 1.7283349000033923,
+          "aggregate_tokens_per_second": 370.2986035858813,
+          "all_times_seconds": [
+            1.7247119000239763,
+            1.7295467000221834,
+            1.7274713999941014,
+            1.7290942999825347,
+            1.7308501999941655
+          ],
+          "sample_output": " 021 966 1000\nURL:.\nDescription\nWe",
+          "all_rows_match_pattern": false,
+          "num_rows_matching": 0,
+          "num_rows_total": 32
+        }
+      }
+    }
+  ]
+}

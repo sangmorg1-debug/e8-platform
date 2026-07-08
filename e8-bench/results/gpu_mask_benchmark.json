@@ -1,0 +1,11 @@
+{
+  "tokenizer": "gpt2",
+  "vocab_size": 50257,
+  "num_states": 10,
+  "precompute_seconds": 0.3121730000129901,
+  "iterations_per_measurement": 200,
+  "python_list_scan_seconds_per_call": 0.007048760000034235,
+  "cpu_tensor_mask_seconds_per_call": 0.00010392199998022988,
+  "cuda_device_name": "NVIDIA GeForce GTX 1660 Ti",
+  "cuda_tensor_mask_seconds_per_call": 0.00042569099998218007
+}

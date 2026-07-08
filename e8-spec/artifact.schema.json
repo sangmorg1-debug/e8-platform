@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "E8C_Artifact_Manifest",
+  "description": "Metadata and layout parameters for precompiled self-describing .e8c packages",
+  "type": "object",
+  "properties": {
+    "magic": {
+      "type": "string",
+      "const": "E8C\u0000"
+    },
+    "artifact_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ir_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "compiler_version": {
+      "type": "string"
+    },
+    "optimizer_profile": {
+      "type": "string"
+    },
+    "optimization_passes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source_grammar_type": {
+      "type": "string"
+    },
+    "capabilities": {
+      "type": "object",
+      "properties": {
+        "generation": { "type": "string" },
+        "verification": { "type": "string" },
+        "streaming": { "type": "string" },
+        "batching": { "type": "string" }
+      },
+      "required": ["generation", "verification", "streaming", "batching"]
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "state_table_offset": { "type": "integer", "minimum": 0 },
+        "state_table_length": { "type": "integer", "minimum": 0 },
+        "mask_table_offset": { "type": "integer", "minimum": 0 },
+        "mask_table_length": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["state_table_offset", "state_table_length", "mask_table_offset", "mask_table_length"]
+    },
+    "checksum": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "signature": {
+      "type": "string"
+    },
+    "build_fingerprint": {
+      "type": "string",
+      "description": "Hash or unique identifier representing compiler version, profile parameters, and environment state"
+    },
+    "determinism": {
+      "type": "object",
+      "properties": {
+        "bytecode_stable": { "type": "boolean" },
+        "execution_deterministic": { "type": "boolean" }
+      },
+      "required": ["bytecode_stable", "execution_deterministic"]
+    }
+  },
+  "required": [
+    "magic",
+    "artifact_version",
+    "ir_version",
+    "compiler_version",
+    "optimizer_profile",
+    "optimization_passes",
+    "source_grammar_type",
+    "capabilities",
+    "layout",
+    "checksum",
+    "determinism"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "corpus_id": "Corpus-0002",
+  "release": "2026.2",
+  "frozen": true,
+  "description": "Extended schemas: nested JSON objects, numeric constraints, and multi-quantifier regex. Note: this covers deeper *nesting*, not true recursive/self-referential grammars -- no frontend in this repo supports unbounded recursion ($ref, self-referential regex) yet. Frozen: entries and golden hashes never change -- a behavior change requires a new corpus ID.",
+  "entries": [
+    {
+      "name": "json_nested_object",
+      "file": "json_nested_object.json",
+      "type": "json_schema",
+      "golden_sha256": "cbc8e68c457bd65e743c1ac4cb2ea04fefad3a5a8f627ae23989ac9d7e60a0a4"
+    },
+    {
+      "name": "json_numeric",
+      "file": "json_numeric.json",
+      "type": "json_schema",
+      "golden_sha256": "8bed085c1e018b80b24964c8623020413dd8a220f9a3822da00abc3ae1a0c1a1"
+    },
+    {
+      "name": "regex_complex",
+      "file": "regex_complex.regex",
+      "type": "regex",
+      "golden_sha256": "31479c2f1af415f58b4dace175855cd370536fb90caba543d64ebdcc8d69b028"
+    }
+  ]
+}

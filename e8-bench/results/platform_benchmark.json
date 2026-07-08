@@ -1,0 +1,156 @@
+{
+  "regex_scaling": [
+    {
+      "name": "literal_5",
+      "pattern_len": 5,
+      "states": 6,
+      "transitions": 5,
+      "masks": 5,
+      "parse_ms_mean": 0.0678,
+      "parse_ms_stdev": 0.0263,
+      "compile_ms_mean": 0.096,
+      "compile_ms_stdev": 0.031,
+      "artifact_bytes": 824
+    },
+    {
+      "name": "literal_20",
+      "pattern_len": 20,
+      "states": 21,
+      "transitions": 20,
+      "masks": 20,
+      "parse_ms_mean": 0.3561,
+      "parse_ms_stdev": 0.2521,
+      "compile_ms_mean": 0.1437,
+      "compile_ms_stdev": 0.0247,
+      "artifact_bytes": 1215
+    },
+    {
+      "name": "alt_5",
+      "pattern_len": 9,
+      "states": 6,
+      "transitions": 5,
+      "masks": 5,
+      "parse_ms_mean": 0.1122,
+      "parse_ms_stdev": 0.0104,
+      "compile_ms_mean": 0.0832,
+      "compile_ms_stdev": 0.0055,
+      "artifact_bytes": 856
+    },
+    {
+      "name": "alt_20",
+      "pattern_len": 39,
+      "states": 21,
+      "transitions": 20,
+      "masks": 20,
+      "parse_ms_mean": 1.3648,
+      "parse_ms_stdev": 0.1813,
+      "compile_ms_mean": 0.1415,
+      "compile_ms_stdev": 0.0112,
+      "artifact_bytes": 1377
+    },
+    {
+      "name": "class_26",
+      "pattern_len": 5,
+      "states": 2,
+      "transitions": 26,
+      "masks": 26,
+      "parse_ms_mean": 0.0744,
+      "parse_ms_stdev": 0.0062,
+      "compile_ms_mean": 0.1127,
+      "compile_ms_stdev": 0.0056,
+      "artifact_bytes": 1224
+    },
+    {
+      "name": "class_star_26",
+      "pattern_len": 6,
+      "states": 2,
+      "transitions": 52,
+      "masks": 26,
+      "parse_ms_mean": 0.1603,
+      "parse_ms_stdev": 0.0246,
+      "compile_ms_mean": 0.1505,
+      "compile_ms_stdev": 0.0059,
+      "artifact_bytes": 1492
+    },
+    {
+      "name": "repeat_concat_10",
+      "pattern_len": 50,
+      "states": 21,
+      "transitions": 38,
+      "masks": 20,
+      "parse_ms_mean": 0.5207,
+      "parse_ms_stdev": 0.0097,
+      "compile_ms_mean": 0.1884,
+      "compile_ms_stdev": 0.0529,
+      "artifact_bytes": 1433
+    }
+  ],
+  "json_schema_scaling": [
+    {
+      "n_properties": 1,
+      "states": 20,
+      "transitions": 177,
+      "parse_ms_mean": 1.2496,
+      "compile_ms_mean": 0.4831,
+      "artifact_bytes": 3365
+    },
+    {
+      "n_properties": 2,
+      "states": 37,
+      "transitions": 344,
+      "parse_ms_mean": 2.4615,
+      "compile_ms_mean": 0.8377,
+      "artifact_bytes": 5167
+    },
+    {
+      "n_properties": 4,
+      "states": 71,
+      "transitions": 678,
+      "parse_ms_mean": 5.7144,
+      "compile_ms_mean": 1.4871,
+      "artifact_bytes": 8751
+    },
+    {
+      "n_properties": 8,
+      "states": 139,
+      "transitions": 1346,
+      "parse_ms_mean": 11.3448,
+      "compile_ms_mean": 3.16,
+      "artifact_bytes": 15920
+    }
+  ],
+  "runtime_latency": {
+    "states": 139,
+    "transitions": 1346,
+    "masks": 72,
+    "get_allowed_mask_us_per_call": 39.262
+  },
+  "runtime_latency_scaling": [
+    {
+      "n_properties": 1,
+      "transitions": 172,
+      "us_per_call": 8.012
+    },
+    {
+      "n_properties": 2,
+      "transitions": 334,
+      "us_per_call": 13.498
+    },
+    {
+      "n_properties": 4,
+      "transitions": 658,
+      "us_per_call": 22.661
+    },
+    {
+      "n_properties": 8,
+      "transitions": 1306,
+      "us_per_call": 40.507
+    },
+    {
+      "n_properties": 16,
+      "transitions": 2608,
+      "us_per_call": 78.426
+    }
+  ],
+  "notes": "Measured against e8_core/e8_runtime/e8_frontends as of this run. VerificationBackend/ExecutionBackend are pure-Python linear scans over ir.transitions/ir.masks -- there is no GPU/CUDA/tensor execution path in this stack, and lookup latency scales roughly linearly with transition count (see runtime_latency_scaling), not constant-time. Numbers will vary by machine; re-run this script to reproduce."
+}

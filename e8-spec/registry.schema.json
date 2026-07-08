@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "E8RegistryManifest",
+  "type": "object",
+  "properties": {
+    "registry_name": { "type": "string" },
+    "registry_type": { "type": "string", "enum": ["official", "verified", "community"] },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "description": { "type": "string" }
+        },
+        "required": ["name", "version"]
+      }
+    }
+  },
+  "required": ["registry_name", "registry_type", "packages"]
+}

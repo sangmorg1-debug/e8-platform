@@ -1,0 +1,84 @@
+{
+  "model": "gpt2",
+  "vocab_size": 50257,
+  "d_model": 768,
+  "group_dim": 8,
+  "held_out_texts": 10,
+  "baseline_fp32_perplexity": 29.263336181640625,
+  "bits": {
+    "2": {
+      "naive": {
+        "relative_error": 0.39783626794815063,
+        "scale": 0.15717809372803618,
+        "perplexity": 130.1298370361328,
+        "perplexity_delta_vs_baseline": 100.86650085449219
+      },
+      "hadamard": {
+        "relative_error": 0.39832350611686707,
+        "scale": 0.15717809372803618,
+        "perplexity": 3.492755451936768e+16,
+        "perplexity_delta_vs_baseline": 3.4927554519367652e+16
+      },
+      "e8_lattice": {
+        "relative_error": 0.5173454880714417,
+        "scale": 0.21108867849959348,
+        "perplexity": 1.575513820153902e+21,
+        "perplexity_delta_vs_baseline": 1.575513820153902e+21
+      },
+      "kmeans_vq": {
+        "relative_error": 0.30303671956062317,
+        "n_codewords": 65536,
+        "perplexity": 1134074265600.0,
+        "perplexity_delta_vs_baseline": 1134074265570.7366
+      }
+    },
+    "3": {
+      "naive": {
+        "relative_error": 0.21765953302383423,
+        "scale": 0.08714574155374716,
+        "perplexity": 35.59429168701172,
+        "perplexity_delta_vs_baseline": 6.330955505371094
+      },
+      "hadamard": {
+        "relative_error": 0.21198025345802307,
+        "scale": 0.08714574155374716,
+        "perplexity": 24088102.0,
+        "perplexity_delta_vs_baseline": 24088072.73666382
+      },
+      "e8_lattice": {
+        "relative_error": 0.3104909360408783,
+        "scale": 0.13562993556530056,
+        "perplexity": 14207999279104.0,
+        "perplexity_delta_vs_baseline": 14207999279074.736
+      },
+      "kmeans_vq": {
+        "skipped": true,
+        "reason": "16777216 codewords intractable"
+      }
+    },
+    "4": {
+      "naive": {
+        "relative_error": 0.12716372311115265,
+        "scale": 0.055993392898841914,
+        "perplexity": 31.764429092407227,
+        "perplexity_delta_vs_baseline": 2.5010929107666016
+      },
+      "hadamard": {
+        "relative_error": 0.11746332049369812,
+        "scale": 0.04831704018559338,
+        "perplexity": 137741.984375,
+        "perplexity_delta_vs_baseline": 137712.72103881836
+      },
+      "e8_lattice": {
+        "relative_error": 0.18011784553527832,
+        "scale": 0.08714574155374716,
+        "perplexity": 401632.46875,
+        "perplexity_delta_vs_baseline": 401603.20541381836
+      },
+      "kmeans_vq": {
+        "skipped": true,
+        "reason": "4294967296 codewords intractable"
+      }
+    }
+  }
+}

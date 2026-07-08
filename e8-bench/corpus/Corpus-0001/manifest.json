@@ -1,0 +1,26 @@
+{
+  "corpus_id": "Corpus-0001",
+  "release": "2026.1",
+  "frozen": true,
+  "description": "Canonical JSON boolean and basic regex fixtures. Frozen: entries and golden hashes never change -- a behavior change requires a new corpus ID.",
+  "entries": [
+    {
+      "name": "json_boolean",
+      "file": "json_boolean.json",
+      "type": "json_schema",
+      "golden_sha256": "21ba84928d0ecdc51d8e16bdf37b491f9ba01853ac23cdf1eb0d24cefc076432"
+    },
+    {
+      "name": "regex_literal",
+      "file": "regex_literal.regex",
+      "type": "regex",
+      "golden_sha256": "bea9bee6783bcbe2dd718430bc15951462db758ea6aae3edc1a8766662d98a85"
+    },
+    {
+      "name": "regex_alt",
+      "file": "regex_alt.regex",
+      "type": "regex",
+      "golden_sha256": "8b878f3fa72fd3314c74846c04fe0eb10f9e2f2f35d1fd2eb3cae60081d3463e"
+    }
+  ]
+}

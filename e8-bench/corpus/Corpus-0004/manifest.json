@@ -1,0 +1,20 @@
+{
+  "corpus_id": "Corpus-0004",
+  "release": "2026.4",
+  "frozen": true,
+  "description": "XML Schema frontend fixtures (Phase IV frontend breadth): simple string elements, nested objects with attributes and multiple typed children. Frozen: entries and golden hashes never change -- a behavior change requires a new corpus ID.",
+  "entries": [
+    {
+      "name": "xml_simple_string",
+      "file": "xml_simple_string.xsd",
+      "type": "xml_schema",
+      "golden_sha256": "89f1bcba4170ee4c52f35ddf60c216dab2cfe6388a7d32ac9bfcdd23193cfb73"
+    },
+    {
+      "name": "xml_nested_with_attributes",
+      "file": "xml_nested_with_attributes.xsd",
+      "type": "xml_schema",
+      "golden_sha256": "e0c4f076cac30cd8048b2cd0f8cc7f43966b13b966c174a3afc2b2da58c8817a"
+    }
+  ]
+}

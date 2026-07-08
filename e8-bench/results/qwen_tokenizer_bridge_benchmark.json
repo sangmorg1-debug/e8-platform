@@ -1,0 +1,19 @@
+{
+  "tokenizer": "Qwen/Qwen1.5-0.5B",
+  "vocab_size": 151646,
+  "tokenizer_load_seconds": 1.3153172000020277,
+  "cases": [
+    {
+      "label": "regex_true_or_false",
+      "num_states": 10,
+      "precompute_seconds": 0.9712822000146843,
+      "get_allowed_token_ids_seconds_per_call": 4.0929997339844705e-07
+    },
+    {
+      "label": "json_schema_name_and_active",
+      "num_states": 39,
+      "precompute_seconds": 2.308188399998471,
+      "get_allowed_token_ids_seconds_per_call": 3.313000197522342e-07
+    }
+  ]
+}

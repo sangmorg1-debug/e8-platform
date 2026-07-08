@@ -1,0 +1,38 @@
+{
+  "tokenizer": "gpt2",
+  "vocab_size": 50257,
+  "iterations_per_measurement": 100,
+  "cuda_device_name": "NVIDIA GeForce GTX 1660 Ti",
+  "batches": [
+    {
+      "batch_size": 1,
+      "cpu_tensor_batched_seconds_per_call": 0.00014043999981367962,
+      "cuda_tensor_batched_seconds_per_call": 0.0006575310000334866,
+      "python_nested_loop_seconds_per_call": 0.007202259999758098
+    },
+    {
+      "batch_size": 4,
+      "cpu_tensor_batched_seconds_per_call": 0.0004465900000650436,
+      "cuda_tensor_batched_seconds_per_call": 0.0001625049998983741,
+      "python_nested_loop_seconds_per_call": 0.02870194999995874
+    },
+    {
+      "batch_size": 16,
+      "cpu_tensor_batched_seconds_per_call": 0.001972343999950681,
+      "cuda_tensor_batched_seconds_per_call": 0.0001806520001264289,
+      "python_nested_loop_seconds_per_call": 0.12208859000093071
+    },
+    {
+      "batch_size": 64,
+      "cpu_tensor_batched_seconds_per_call": 0.0080861810001079,
+      "cuda_tensor_batched_seconds_per_call": 0.0004450599997653626,
+      "python_nested_loop_seconds_per_call": null
+    },
+    {
+      "batch_size": 256,
+      "cpu_tensor_batched_seconds_per_call": 0.031805859000014605,
+      "cuda_tensor_batched_seconds_per_call": 0.00426114800007781,
+      "python_nested_loop_seconds_per_call": null
+    }
+  ]
+}

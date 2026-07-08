@@ -1,0 +1,26 @@
+{
+  "corpus_id": "Corpus-0003",
+  "release": "2026.3",
+  "frozen": true,
+  "description": "Unicode stress tests: non-ASCII literals and explicit non-ASCII character-class ranges. Known scope limit, not covered here: the regex frontend's '.' wildcard is hardcoded to the ASCII printable range (32-126) and does not match arbitrary Unicode. Frozen: entries and golden hashes never change -- a behavior change requires a new corpus ID.",
+  "entries": [
+    {
+      "name": "regex_unicode_literal",
+      "file": "regex_unicode_literal.regex",
+      "type": "regex",
+      "golden_sha256": "5b37ffbaeb6f1dbeb07c17cea51fd4d0edb324bc1c6746d77a03585afbdc604f"
+    },
+    {
+      "name": "regex_cyrillic_range",
+      "file": "regex_cyrillic_range.regex",
+      "type": "regex",
+      "golden_sha256": "cd4817f9ffe7d14374c17a4311f498dcb32160c55c7f6d22c5c1da617d215888"
+    },
+    {
+      "name": "regex_cjk_literal",
+      "file": "regex_cjk_literal.regex",
+      "type": "regex",
+      "golden_sha256": "83dd2ef3d91501ae1d8001afdfd574d57ffa52c399f86070b2c4091210a7cfd9"
+    }
+  ]
+}

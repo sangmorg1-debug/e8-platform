@@ -1,0 +1,38 @@
+{
+  "model": "Qwen/Qwen1.5-0.5B",
+  "batch_size": 16,
+  "max_new_tokens": 20,
+  "repeats": 5,
+  "cuda_device_name": "NVIDIA GeForce GTX 1660 Ti",
+  "model_only_allocated_mb": 905.9873046875,
+  "systems": {
+    "e8_platform": {
+      "label": "e8_platform",
+      "allocated_before_setup_mb": 908.98779296875,
+      "allocated_after_setup_mb": 917.11279296875,
+      "constraint_object_overhead_mb": 8.125,
+      "peak_allocated_during_generation_mb": 979.72216796875
+    },
+    "outlines_core": {
+      "label": "outlines_core",
+      "allocated_before_setup_mb": 914.11279296875,
+      "allocated_after_setup_mb": 914.11279296875,
+      "constraint_object_overhead_mb": 0.0,
+      "peak_allocated_during_generation_mb": 963.9892578125
+    },
+    "outlines_llguidance": {
+      "label": "outlines_llguidance",
+      "allocated_before_setup_mb": 914.11279296875,
+      "allocated_after_setup_mb": 914.11279296875,
+      "constraint_object_overhead_mb": 0.0,
+      "peak_allocated_during_generation_mb": 965.41552734375
+    },
+    "unconstrained_baseline": {
+      "label": "unconstrained_baseline",
+      "allocated_before_setup_mb": 914.11279296875,
+      "allocated_after_setup_mb": 914.11279296875,
+      "constraint_object_overhead_mb": 0.0,
+      "peak_allocated_during_generation_mb": 970.3134765625
+    }
+  }
+}

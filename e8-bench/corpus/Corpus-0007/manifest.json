@@ -1,0 +1,20 @@
+{
+  "corpus_id": "Corpus-0007",
+  "release": "2026.7",
+  "frozen": true,
+  "description": "SQL frontend fixtures (Phase IV frontend breadth): SELECT/FROM/WHERE subset over two distinct table schemas. Frozen: entries and golden hashes never change -- a behavior change requires a new corpus ID.",
+  "entries": [
+    {
+      "name": "sql_users",
+      "file": "sql_users.sql",
+      "type": "sql",
+      "golden_sha256": "6bae163574ec4c82ef6dd20205f5451fa0d9d37d11a87e9f573ce570137d027d"
+    },
+    {
+      "name": "sql_orders",
+      "file": "sql_orders.sql",
+      "type": "sql",
+      "golden_sha256": "4196366366e1b670e16b3b94c8a8a0227b6f39e11de8fc09f2a7410dcbd41215"
+    }
+  ]
+}

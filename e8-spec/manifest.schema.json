@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "E8Manifest",
+  "type": "object",
+  "properties": {
+    "compiler_version": { "type": "string" },
+    "optimizer_profile": { "type": "string" },
+    "optimization_passes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "source_grammar_type": { "type": "string" },
+    "accepting_states": {
+      "type": "array",
+      "items": { "type": "integer" }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "build_fingerprint": { "type": "string" },
+    "determinism": {
+      "type": "object",
+      "properties": {
+        "bytecode_stable": { "type": "boolean" },
+        "execution_deterministic": { "type": "boolean" }
+      }
+    }
+  },
+  "required": ["compiler_version", "optimizer_profile", "accepting_states"]
+}

@@ -3,10 +3,12 @@ requires = ["setuptools>=61.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "neuro_symbolic"
+name = "e8-platform"
 version = "0.1.0"
-description = "Neuro-Symbolic Spatial Computing Framework for Resource-Constrained Environments"
+description = "E8 Symbolic Constraint Compiler & Runtime Platform: schema/regex/grammar -> Constraint IR -> optimized .e8c artifact -> verification/execution backends -> real LLM constrained decoding."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.8"
 dependencies = [
     "torch>=2.0.0",
@@ -15,11 +17,16 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=7.0.0"]
+tokenizer = ["transformers>=4.30.0"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["tests"]
+testpaths = ["tests", "research/tests"]
+markers = [
+    "requirement(id): links a test to a normative e8-spec requirement ID (see docs/spec_traceability.md)",
+]
 
 [tool.setuptools.packages.find]
-include = ["neuro_symbolic*"]
+where = [".", "research"]
+include = ["neuro_symbolic*", "e8_core*", "e8_runtime*", "e8_frontends*", "e8_backends*", "e8_cli*"]
 

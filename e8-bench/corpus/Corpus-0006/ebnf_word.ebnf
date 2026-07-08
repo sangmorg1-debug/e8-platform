@@ -1,0 +1,2 @@
+pair = ("a", "b") | ("c", "d") ;
+word = pair, { pair } ;

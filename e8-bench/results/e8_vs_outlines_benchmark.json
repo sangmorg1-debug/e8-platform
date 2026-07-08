@@ -1,0 +1,94 @@
+{
+  "model": "Qwen/Qwen1.5-0.5B",
+  "device": "cuda",
+  "pattern": "\\(\\d\\d\\d\\) \\d\\d\\d-\\d\\d\\d\\d",
+  "prompt": "Phone number:",
+  "max_new_tokens": 20,
+  "repeats": 5,
+  "systems": {
+    "e8_platform": {
+      "setup_seconds": 1.233438199997181,
+      "avg_seconds_per_call": 0.727801000000909,
+      "tokens_per_second": 27.48003918650156,
+      "all_times_seconds": [
+        0.7583796000108123,
+        0.7288936999975704,
+        0.7435485000023618,
+        0.6952706000010949,
+        0.7129125999927055
+      ],
+      "sample_output": "(039) 202-2222",
+      "all_outputs_match_pattern": true,
+      "match_flags": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "outlines_core": {
+      "setup_seconds": 0.6298733000003267,
+      "avg_seconds_per_call": 0.764092640002491,
+      "tokens_per_second": 26.174836600879704,
+      "all_times_seconds": [
+        0.7909143999859225,
+        0.7381988000124693,
+        0.7557029000017792,
+        0.7903966000012588,
+        0.745250500011025
+      ],
+      "sample_output": "(123) 456-7890",
+      "all_outputs_match_pattern": true,
+      "match_flags": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "outlines_llguidance": {
+      "setup_seconds": 1.243189100001473,
+      "avg_seconds_per_call": 0.7686127799912356,
+      "tokens_per_second": 26.02090483094499,
+      "all_times_seconds": [
+        0.7724419999867678,
+        0.7595224999822676,
+        0.7370651999954134,
+        0.7561415999953169,
+        0.8178925999964122
+      ],
+      "sample_output": "(123) 456-7890",
+      "all_outputs_match_pattern": true,
+      "match_flags": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "unconstrained_baseline": {
+      "setup_seconds": 0.0,
+      "avg_seconds_per_call": 0.9935833600058686,
+      "tokens_per_second": 20.129161583263503,
+      "all_times_seconds": [
+        1.0771130000066478,
+        0.9779324000119232,
+        0.9738989000034053,
+        0.9650273000006564,
+        0.9739452000067104
+      ],
+      "sample_output": " 021 966 1000\nURL:.\nDescription\nWe",
+      "all_outputs_match_pattern": false,
+      "match_flags": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  }
+}

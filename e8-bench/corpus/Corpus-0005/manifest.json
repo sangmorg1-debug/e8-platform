@@ -1,0 +1,26 @@
+{
+  "corpus_id": "Corpus-0005",
+  "release": "2026.5",
+  "frozen": true,
+  "description": "OpenAPI frontend fixtures (Phase IV frontend breadth): response body and request body extraction from a shared OpenAPI document. Frozen: entries and golden hashes never change -- a behavior change requires a new corpus ID.",
+  "entries": [
+    {
+      "name": "openapi_users_get_200",
+      "file": "openapi_users.openapi",
+      "type": "openapi",
+      "openapi_path": "/users",
+      "openapi_method": "get",
+      "openapi_status": "200",
+      "golden_sha256": "bd11c86f10d11694e38d8c88b9e7b479f848ae75651b52e696d266a5e421e73c"
+    },
+    {
+      "name": "openapi_users_post_request_body",
+      "file": "openapi_users.openapi",
+      "type": "openapi",
+      "openapi_path": "/users",
+      "openapi_method": "post",
+      "openapi_request_body": true,
+      "golden_sha256": "a8793b3ff3df2eab690402666c2eeaf8dc2b5749ea0516253b3ae95d7d20b2da"
+    }
+  ]
+}
